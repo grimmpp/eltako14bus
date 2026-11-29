@@ -36,6 +36,7 @@ class ESP3TCPTransport:
         log: Optional[logging.Logger] = None,
         parser: Optional[ESP3FrameParser] = None,
         metrics: Optional[TransportMetrics] = None,
+        receive_queue_size: int = 0,
         open_connection_factory: Optional[Callable[[str, int], Awaitable[Any]]] = None,
     ) -> None:
         if not isinstance(host, str) or not host:
@@ -44,6 +45,9 @@ class ESP3TCPTransport:
             raise ValueError("port must be between 1 and 65535")
         if reconnect_delay < 0 or connect_timeout <= 0:
             raise ValueError("reconnect_delay must be non-negative and connect_timeout positive")
+        if (isinstance(receive_queue_size, bool) or
+                not isinstance(receive_queue_size, int) or receive_queue_size < 0):
+            raise ValueError("receive_queue_size must be a non-negative integer")
         self.host = host
         self.port = port
         self.reconnect = reconnect
@@ -53,7 +57,8 @@ class ESP3TCPTransport:
         self.parser = parser or ESP3FrameParser()
         self.metrics = metrics
         self._open_connection = open_connection_factory or asyncio.open_connection
-        self.received: asyncio.Queue[ESP3Frame] = asyncio.Queue()
+        self.receive_queue_size = receive_queue_size
+        self.received: asyncio.Queue[ESP3Frame] = asyncio.Queue(maxsize=receive_queue_size)
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._task: asyncio.Task[None] | None = None

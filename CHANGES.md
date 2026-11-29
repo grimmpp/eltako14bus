@@ -61,6 +61,11 @@ the old mislabeled decoder.
 - Added deterministic bounded-input parser robustness tests covering random
   ESP2/ESP3 stream chunks, retained-error limits, noise recovery and corrupted
   frames.
+- Added `eltakotool.py record` and offline `replay` commands using the versioned
+  virtual-bus JSON recording format.
+- Added optional bounded receive queues to serial, ESP2/TCP and ESP3/TCP
+  transports so applications can apply explicit backpressure.
+- Added an independently sourced D2-00-01 Message-A vector from EEP 2.6.8.
 
 #### Tests and compatibility
 

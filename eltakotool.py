@@ -19,6 +19,7 @@ import serial_asyncio
 from eltakobus import *
 from eltakobus.eep import *
 from eltakobus.locking import buslocked
+from eltakobus.virtual_bus import decode_recording, encode_recording, ReplayEvent
 
 
 def lan_gateway_scan(*, wait_seconds=2.0, as_json=False, discovery_factory=LanGatewayDiscovery):
@@ -444,6 +445,49 @@ async def listen(bus:BusInterface, ensure_unlocked):
 
         print(msg)
 
+
+async def record_bus(bus: BusInterface, filename: Path, duration: float):
+    """Record received ESP2 telegrams into the versioned replay format."""
+    if duration <= 0:
+        raise ValueError("record duration must be greater than zero")
+    events = []
+    started = time.monotonic()
+    deadline = started + duration
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            message = await asyncio.wait_for(bus.received.get(), remaining)
+        except asyncio.TimeoutError:
+            break
+        events.append(ReplayEvent.message(time.monotonic() - started, message))
+    recording = encode_recording(events, gateway={"source": "eltakotool record"})
+    filename.write_text(json.dumps(recording, indent=2, sort_keys=True) + "\n",
+                        encoding="utf-8")
+    print("Recorded %d message(s) to %s" % (len(events), filename))
+
+
+async def replay_recording(filename: Path, time_scale: float):
+    """Print a recording without opening a serial port or gateway."""
+    if time_scale < 0:
+        raise ValueError("replay time scale must not be negative")
+    recording = json.loads(filename.read_text(encoding="utf-8"))
+    events = decode_recording(recording)
+    previous = 0.0
+    for event in events:
+        if time_scale:
+            await asyncio.sleep((event.at - previous) * time_scale)
+        previous = event.at
+        if event.action.value == "message":
+            try:
+                print(prettify(ESP2Message.parse(event.data)))
+            except ParseError:
+                print("raw:", event.data.hex())
+        else:
+            print("[%s at %.3fs]" % (event.action.value, event.at))
+    print("Replayed %d event(s) from %s" % (len(events), filename))
+
 async def automode(bus):
     for i in range(20):
         try:
@@ -652,6 +696,18 @@ def build_arg_parser():
                             help="Seconds to listen for mDNS services (default: 2)")
     p_lan_scan.add_argument("--json", action="store_true", dest="as_json",
                             help="Print discovered services as JSON")
+    p_record = subp.add_parser(
+        "record", help="Record received ESP2 telegrams into a JSON replay file"
+    )
+    p_record.add_argument("filename", type=Path)
+    p_record.add_argument("--duration", type=float, default=30.0,
+                          help="Recording duration in seconds (default: 30)")
+    p_replay = subp.add_parser(
+        "replay", help="Print a JSON recording without opening hardware"
+    )
+    p_replay.add_argument("filename", type=Path)
+    p_replay.add_argument("--time-scale", type=float, default=0.0,
+                          help="Replay delay multiplier; 0 prints immediately")
     p_benchmark.add_argument(
         "--delays", type=parse_benchmark_delays,
         default=DEFAULT_BENCHMARK_DELAYS,
@@ -694,6 +750,14 @@ def main():
             lan_gateway_scan(wait_seconds=opts.wait, as_json=opts.as_json)
         except RuntimeError as exc:
             p.error(str(exc))
+        return
+
+    if opts.command == "replay":
+        loop = asyncio.new_event_loop()
+        try:
+            loop.run_until_complete(replay_recording(opts.filename, opts.time_scale))
+        finally:
+            loop.close()
         return
 
     transport_error = check_conflicting_transport_opts(opts)
@@ -759,6 +823,8 @@ def main():
         maintask = reprogram(bus, opts.filename)
     elif opts.command == 'listen':
         maintask = listen(bus, opts.ensure_unlocked)
+    elif opts.command == 'record':
+        maintask = record_bus(bus, opts.filename, opts.duration)
     elif opts.command == 'benchmark':
         maintask = benchmark_cmd(
             bus,

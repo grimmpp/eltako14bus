@@ -110,6 +110,9 @@ The current milestone round is split into disjoint tasks:
     deadlock the transport.
 25. Added deterministic bounded-input robustness tests for ESP2/ESP3 framing,
     noise recovery, corrupted frames and retained-error limits.
+26. Added CLI JSON recording/replay commands, bounded receive-queue options for
+    serial and TCP transports, and an official D2-00-01 message-A vector from
+    EEP 2.6.8.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,

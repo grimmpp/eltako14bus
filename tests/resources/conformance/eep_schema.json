@@ -3,6 +3,25 @@
   "kind": "eep_schema",
   "vectors": [
     {
+      "id": "eep-official-d2-00-01-message-a",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-00-01",
+        "revision": "EEP 2.6.8",
+        "location": "D2-00-01 PDF, Message A / ID 01, field table on page 5",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-00-01",
+      "payload_hex": "0181",
+      "expected_values": {
+        "message_type": "A",
+        "config_valid": true,
+        "user_action": 1
+      }
+    },
+    {
       "id": "eep-regression-d2-06-01-sensor-values",
       "status": "executable",
       "provenance": {

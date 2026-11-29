@@ -65,7 +65,8 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
                  delay_message:float=0.01, 
                  auto_reconnect=True,
                  disabled_echotest=False,
-                 metrics: TransportMetrics | None = None):
+                 metrics: TransportMetrics | None = None,
+                 receive_queue_size: int | None = None):
         
         super(RS485SerialInterfaceV2, self).__init__()
         self._filename = filename
@@ -74,17 +75,23 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         self._auto_reconnect = auto_reconnect
         self.disabled_echotest = disabled_echotest
         self.metrics = metrics
+        if receive_queue_size is not None and (
+                isinstance(receive_queue_size, bool) or
+                not isinstance(receive_queue_size, int) or receive_queue_size < 0):
+            raise ValueError("receive_queue_size must be a non-negative integer or None")
+        self.receive_queue_size = receive_queue_size or 0
 
         self.log = log or logging.getLogger('eltakobus.serial')
 
         # Create an event to stop the thread
         self._stop_flag = threading.Event()
+        self._reconnect_requested = threading.Event()
         # Input buffer
         self._frame_parser = ESP2FrameParser()
         self.__mutex = threading.Lock()
         # Setup packet queues
         self.transmit = queue.Queue()
-        self.receive = queue.Queue()
+        self.receive = queue.Queue(maxsize=self.receive_queue_size)
         self.received = RS485SerialInterfaceV2.ReceiverQueue(self.receive, self.__mutex)
         # Set the callback method
         self.__callback = callback
@@ -245,6 +252,9 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
 
 
     def reconnect(self):
+        if threading.current_thread() is self:
+            self.request_reconnect()
+            return
         if self.is_alive():
             self.stop()
             self.join()
@@ -257,6 +267,13 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         self._stop_flag.clear()
         self.start()
 
+    def request_reconnect(self) -> bool:
+        """Request a serial reconnect without joining the worker thread."""
+        if self._stop_flag.is_set():
+            return False
+        self._reconnect_requested.set()
+        return True
+
 
     def run(self):
         self.log.info('Serial communication started')
@@ -267,6 +284,22 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
             sent_count = 0
             received_count = 0
             try:
+                if self._reconnect_requested.is_set():
+                    self._reconnect_requested.clear()
+                    with self.__mutex:
+                        old_serial = self.__serial
+                        self.__serial = None
+                        self.is_serial_connected.clear()
+                    if old_serial is not None:
+                        try:
+                            old_serial.close()
+                        except Exception:
+                            self.log.exception("Failed to close serial connection for reconnect")
+                    if self._auto_reconnect:
+                        self._stop_flag.wait(self.__recon_time)
+                    else:
+                        break
+                    continue
                 with self.__mutex:
                     # reconnect
                     if self.__serial is None:

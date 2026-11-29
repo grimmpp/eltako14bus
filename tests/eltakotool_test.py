@@ -9,7 +9,9 @@ requires the ``eltakotool`` extra in addition to ``serial``, since
 """
 
 import asyncio
+import json
 import sys
+import tempfile
 import unittest
 from types import SimpleNamespace
 from pathlib import Path
@@ -145,6 +147,25 @@ class TestConflictingTransportOpts(unittest.TestCase):
         self.assertEqual("lan_scan", opts.command)
         self.assertEqual(0, opts.wait)
         self.assertTrue(opts.as_json)
+
+    def test_record_and_replay_commands_parse_without_transport(self):
+        record = self.parser.parse_args(["--eltakobus", "/dev/ttyX", "record", "capture.json", "--duration", "2"])
+        self.assertEqual("record", record.command)
+        self.assertEqual(2.0, record.duration)
+        replay = self.parser.parse_args(["replay", "capture.json", "--time-scale", "0"])
+        self.assertEqual("replay", replay.command)
+        self.assertEqual(0.0, replay.time_scale)
+
+    def test_replay_command_reads_versioned_recording_offline(self):
+        recording = {
+            "format": "eltako14bus.virtual-bus",
+            "version": 1,
+            "events": [],
+        }
+        with tempfile.NamedTemporaryFile(mode="w+", suffix=".json") as output:
+            json.dump(recording, output)
+            output.flush()
+            asyncio.run(eltakotool.replay_recording(Path(output.name), 0))
 
     def test_lan_gateway_scan_uses_injected_discovery_without_network(self):
         """The CLI formatter can be tested with a passive discovery double."""

@@ -12,6 +12,8 @@ Run examples from the repository root with `python -m examples.<name>`.
 | `esp3_decode_stream` | Decode hexadecimal ESP3 stream chunks from stdin | Offline |
 | `esp3_usb_stream` | Read native ESP3 frames from USB without transmitting | ESP3 USB + `serial` extra |
 | `ute_authorization` | Exercise fail-closed UTE authorization and replay protection | Offline |
+| `eltakotool.py record` | Record received ESP2 telegrams to versioned JSON | Serial/CoAP transport |
+| `eltakotool.py replay` | Inspect a JSON recording without hardware | Offline |
 
 Hardware examples never assume a device address or perform a destructive
 operation. Review addresses, gateway type and EEP configuration before using

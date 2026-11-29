@@ -59,7 +59,8 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
     def __init__(self, host, port=5000, *, log=None, callback=None,
                  reconnection_timeout=10.0, delay_message=0.01,
                  auto_reconnect=True, socket_factory=None,
-                 recv_size=1024, metrics: TransportMetrics | None = None):
+                 recv_size=1024, metrics: TransportMetrics | None = None,
+                 receive_queue_size: int | None = None):
         BusInterface.__init__(self)
         threading.Thread.__init__(self, daemon=True)
         self.host = host
@@ -71,6 +72,11 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         self._socket_factory = socket_factory or socket.socket
         self._recv_size = recv_size
         self.metrics = metrics
+        if receive_queue_size is not None and (
+                isinstance(receive_queue_size, bool) or
+                not isinstance(receive_queue_size, int) or receive_queue_size < 0):
+            raise ValueError("receive_queue_size must be a non-negative integer or None")
+        self.receive_queue_size = receive_queue_size or 0
         self._stop_flag = threading.Event()
         self._reconnect_requested = threading.Event()
         self._connected = threading.Event()
@@ -79,7 +85,7 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         self._frame_parser = ESP2FrameParser()
         self._mutex = threading.Lock()
         self.transmit = queue.Queue()
-        self.receive = queue.Queue()
+        self.receive = queue.Queue(maxsize=self.receive_queue_size)
         self.received = self.ReceiverQueue(self.receive)
         self._callback = callback
         self.status_changed_handler = None

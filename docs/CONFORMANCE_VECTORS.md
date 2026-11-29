@@ -79,7 +79,7 @@ For each EEP schema vector, it verifies:
 
 ## Known gaps
 
-- Only D2-01-0E currently has reviewed official vectors.
+- D2-01-0E and D2-00-01 message A currently have reviewed official vectors.
 - ESP2 capture diversity is limited to FAM14 poll traffic; discovery is a
   repository regression fixture, not a hardware capture.
 - ESP3 has no hardware capture in the repository resource set.
