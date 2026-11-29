@@ -20,6 +20,16 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "docs" / "SBOM.spdx.json"
 
 
+def package_version() -> str:
+    tree = ast.parse((ROOT / "setup.py").read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", None) == "setup":
+            for keyword in node.keywords:
+                if keyword.arg == "version":
+                    return ast.literal_eval(keyword.value)
+    raise RuntimeError("setup.py does not define a literal package version")
+
+
 def declared_dependencies() -> dict[str, list[str]]:
     tree = ast.parse((ROOT / "setup.py").read_text(encoding="utf-8"))
     for node in tree.body:
@@ -67,6 +77,7 @@ def component(name: str, constraint: str, relationship: str) -> dict:
 
 
 def main() -> None:
+    version = package_version()
     extras = declared_dependencies()
     packages = {}
     relationships = []
@@ -86,7 +97,7 @@ def main() -> None:
         "dataLicense": "CC0-1.0",
         "SPDXID": "SPDXRef-DOCUMENT",
         "name": "eltako14bus dependency SBOM",
-        "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.0rc1",
+        "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/" + version,
         "creationInfo": {
             "created": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),
             "creators": ["Tool: tools/generate_sbom.py"],
@@ -94,7 +105,7 @@ def main() -> None:
         "packages": [{
             "SPDXID": root_id,
             "name": "eltako14bus",
-            "versionInfo": "2.0.0rc1",
+            "versionInfo": version,
             "downloadLocation": "https://github.com/grimmpp/eltako14bus",
             "licenseConcluded": "LGPL-3.0-or-later",
             "licenseDeclared": "LGPL-3.0-or-later",

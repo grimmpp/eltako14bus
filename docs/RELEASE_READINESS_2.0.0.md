@@ -1,7 +1,7 @@
 # 2.0.0 release readiness
 
-The current branch is still `2.0.0rc1`. This checklist records the promotion
-gate; it does not tag or publish a release.
+This checklist records the promotion and operational evidence for stable
+2.0.0.
 
 ## Automated gates
 
@@ -10,8 +10,8 @@ gate; it does not tag or publish a release.
 - [x] Ruff and mypy configuration in CI
 - [x] Compilation and EEP/catalog validation
 - [x] SBOM and dependency inventory generation
-- [ ] Isolated package build with network access
-- [ ] `twine check` on the final distributions
+- [x] Isolated package build with network access
+- [x] `twine check` on the final distributions
 
 ## Operational evidence
 
@@ -25,9 +25,9 @@ gate; it does not tag or publish a release.
 
 1. Run the complete CI matrix and save the distribution checksums.
 2. Attach the hardware acceptance reports and review API/deprecation changes.
-3. Change the package and documentation version from `2.0.0rc1` to `2.0.0`.
+3. Confirm that the package and documentation version is `2.0.0`.
 4. Update `CHANGES.md`, create the signed `v2.0.0` tag and publish artifacts.
 
-The final version change is intentionally left separate from this implementation
-commit until the environment can complete the isolated build and hardware
-acceptance gates.
+The automated version and distribution gates are complete. The two hardware
+acceptance reports remain operational evidence to be collected against real
+ESP2 and ESP3 gateways.

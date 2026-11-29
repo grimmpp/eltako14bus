@@ -24,12 +24,12 @@ The current development line contains the following completed milestones:
 - deterministic ESP2 message classification without decoder probing.
 
 The previous validation baseline was `322 passed, 2 skipped, 319 subtests
-passed`. The current suite reports `325 passed, 2 skipped, 336 subtests
-passed`, including deterministic message-classification coverage and package
-metadata checks. Compilation, documentation-link and diff checks pass. The
-non-isolated wheel/source build and `twine check` pass locally; isolated builds
-still require network access for temporary build dependencies. The version
-remains `2.0.0rc1`; no tag or release is moved by roadmap work alone.
+passed`. The current suite reports `357 passed, 2 skipped, 353 subtests
+passed`, including deterministic message-classification coverage, native ESP3
+compatibility and package metadata checks. Compilation, EEP/catalog validation,
+the isolated wheel/source build and `twine check` pass locally. The stable
+package version is `2.0.0`; real-gateway acceptance remains an operational
+follow-up.
 
 ## Latest completed iteration
 

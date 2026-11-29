@@ -1,13 +1,13 @@
 {
   "SPDXID": "SPDXRef-DOCUMENT",
   "creationInfo": {
-    "created": "2026-08-25T08:27:38Z",
+    "created": "2026-11-29T23:39:57Z",
     "creators": [
       "Tool: tools/generate_sbom.py"
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.0rc1",
+  "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.0",
   "name": "eltako14bus dependency SBOM",
   "packages": [
     {
@@ -16,39 +16,55 @@
       "licenseConcluded": "LGPL-3.0-or-later",
       "licenseDeclared": "LGPL-3.0-or-later",
       "name": "eltako14bus",
-      "versionInfo": "2.0.0rc1"
+      "versionInfo": "2.0.0"
     },
     {
       "SPDXID": "SPDXRef-Package-aiocoap",
-      "comment": "declared via setup.py extra development; installed=False",
+      "comment": "declared via setup.py extra development; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/aiocoap",
+          "referenceLocator": "pkg:pypi/aiocoap@0.4.17",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "aiocoap",
-      "versionInfo": "aiocoap >= 0.4.17, < 1"
+      "versionInfo": "0.4.17"
     },
     {
       "SPDXID": "SPDXRef-Package-build",
-      "comment": "declared via setup.py extra development; installed=False",
+      "comment": "declared via setup.py extra development; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/build",
+          "referenceLocator": "pkg:pypi/build@1.6.1",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "build",
-      "versionInfo": "build"
+      "versionInfo": "1.6.1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-mypy",
+      "comment": "declared via setup.py extra quality; installed=True",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/mypy@2.4.1",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "mypy",
+      "versionInfo": "2.4.1"
     },
     {
       "SPDXID": "SPDXRef-Package-pyserial",
@@ -84,115 +100,131 @@
     },
     {
       "SPDXID": "SPDXRef-Package-pytest",
-      "comment": "declared via setup.py extra development; installed=False",
+      "comment": "declared via setup.py extra development; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/pytest",
+          "referenceLocator": "pkg:pypi/pytest@9.2.0",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "pytest",
-      "versionInfo": "pytest"
+      "versionInfo": "9.2.0"
     },
     {
       "SPDXID": "SPDXRef-Package-pyxdg",
-      "comment": "declared via setup.py extra development; installed=False",
-      "downloadLocation": "NOASSERTION",
+      "comment": "declared via setup.py extra development; installed=True",
+      "downloadLocation": "http://freedesktop.org/wiki/Software/pyxdg",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/pyxdg",
+          "referenceLocator": "pkg:pypi/pyxdg@0.28",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "UNKNOWN",
+      "licenseDeclared": "UNKNOWN",
       "name": "pyxdg",
-      "versionInfo": "pyxdg"
+      "versionInfo": "0.28"
     },
     {
       "SPDXID": "SPDXRef-Package-pyyaml",
-      "comment": "declared via setup.py extra eltakotool; installed=False",
-      "downloadLocation": "NOASSERTION",
+      "comment": "declared via setup.py extra eltakotool; installed=True",
+      "downloadLocation": "https://pyyaml.org/",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/pyyaml",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.4",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
       "name": "pyyaml",
-      "versionInfo": "pyyaml"
+      "versionInfo": "6.0.4"
     },
     {
       "SPDXID": "SPDXRef-Package-PyYAML",
-      "comment": "declared via setup.py extra development; installed=False",
-      "downloadLocation": "NOASSERTION",
+      "comment": "declared via setup.py extra development; installed=True",
+      "downloadLocation": "https://pyyaml.org/",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/pyyaml",
+          "referenceLocator": "pkg:pypi/pyyaml@6.0.4",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "MIT",
+      "licenseDeclared": "MIT",
       "name": "PyYAML",
-      "versionInfo": "PyYAML"
+      "versionInfo": "6.0.4"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-ruff",
+      "comment": "declared via setup.py extra quality; installed=True",
+      "downloadLocation": "https://docs.astral.sh/ruff",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/ruff@0.17.6",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "name": "ruff",
+      "versionInfo": "0.17.6"
     },
     {
       "SPDXID": "SPDXRef-Package-setuptools",
-      "comment": "declared via setup.py extra build-system; installed=False",
+      "comment": "declared via setup.py extra build-system; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/setuptools",
+          "referenceLocator": "pkg:pypi/setuptools@84.2.1",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "setuptools",
-      "versionInfo": "setuptools>=61"
+      "versionInfo": "84.2.1"
     },
     {
       "SPDXID": "SPDXRef-Package-twine",
-      "comment": "declared via setup.py extra development; installed=False",
+      "comment": "declared via setup.py extra development; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/twine",
+          "referenceLocator": "pkg:pypi/twine@7.0.0",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "twine",
-      "versionInfo": "twine"
+      "versionInfo": "7.0.0"
     },
     {
       "SPDXID": "SPDXRef-Package-zeroconf",
-      "comment": "declared via setup.py extra development; installed=False",
+      "comment": "declared via setup.py extra development; installed=True",
       "downloadLocation": "NOASSERTION",
       "externalRefs": [
         {
           "referenceCategory": "PACKAGE-MANAGER",
-          "referenceLocator": "pkg:pypi/zeroconf",
+          "referenceLocator": "pkg:pypi/zeroconf@0.154.0",
           "referenceType": "purl"
         }
       ],
-      "licenseConcluded": "NOASSERTION (not installed)",
-      "licenseDeclared": "NOASSERTION (not installed)",
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
       "name": "zeroconf",
-      "versionInfo": "zeroconf"
+      "versionInfo": "0.154.0"
     }
   ],
   "relationships": [
@@ -229,6 +261,18 @@
     {
       "comment": "optional extra [eltakotool], constraint pyxdg",
       "relatedSpdxElement": "SPDXRef-Package-pyxdg",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [quality], constraint mypy>=1.10",
+      "relatedSpdxElement": "SPDXRef-Package-mypy",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [quality], constraint ruff>=0.6",
+      "relatedSpdxElement": "SPDXRef-Package-ruff",
       "relationshipType": "DEPENDS_ON",
       "spdxElementId": "SPDXRef-Package-eltako14bus"
     },

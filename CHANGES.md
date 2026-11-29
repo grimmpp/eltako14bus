@@ -2,6 +2,64 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.0 — 2026-11-30
+
+This is the first stable 2.x release. It promotes the 2.0.0rc1 line and
+includes the final ESP3, NodOn and compatibility work completed after the
+release candidate.
+
+### Added
+
+- Native ESP3 framing, packet models, RADIO_ERP1 parsing, command/event
+  dispatching and reconnectable ESP3-over-TCP transport.
+- Native ESP3 frame conversion for existing ESP2 messages through
+  ESP3MessageAdapter.convert_esp2_to_esp3_frame(), without importing or
+  parsing enocean's EEP.xml.
+- Addressed ESP3 VLD transmission through convert_vld_to_esp3() and
+  convert_vld_to_esp3_frame(), preserving destination IDs in ESP3 optional
+  data.
+- EEP D2-01-0E for metering electronic switches and smart plugs, including
+  output, status and power/energy commands and responses.
+- NodOn-relevant D2-01-0D, D2-01-0F and D2-01-12 profiles with channel and
+  no-metering validation.
+- Secure teach-in policy boundaries, UTE authorization/audit persistence,
+  memory safety profiles, exact device-profile catalog validation and
+  diagnostic transport metrics.
+- Recording/replay tooling, bounded transport queues, callback-safe reconnect
+  requests, LAN discovery, ESP3 USB stream decoding and runnable examples.
+
+### Changed
+
+- Canonical ESP2-over-TCP naming is now esp2_tcp; the old esp2_gateway path
+  remains a compatibility re-export.
+- D2-00-01 is now standards-correct; the former mislabeled D2-06-01 window
+  handle decoder has an explicit migration path.
+- The ESP3 adapter defaults to dependency-free native packet objects; legacy
+  enocean packet construction is explicitly opt-in.
+- Public compatibility, API/deprecation, EEP reference, SBOM and release
+  documentation were expanded for the stable 2.x line.
+
+### Fixed
+
+- ESP2/ESP3 framing, classification and resynchronization edge cases.
+- Reconnect deadlocks when reconnect is requested from transport callbacks.
+- Lossy ESP2 conversion for native VLD receive paths.
+- Missing release coverage for H5 subsecond shutter commands (DB0=0x0A) and
+  Home Assistant ESP2/ESP3 compatibility contracts.
+
+### Compatibility and known boundaries
+
+- Existing ESP2 message constructors, serialization, EEP.find() identifiers
+  and transport defaults remain compatible.
+- The library does not import Home Assistant and does not implement
+  cryptographic radio authentication or automatic teach-in enrollment.
+- home-assistant-eltako must migrate its MGW-LAN path from the separate
+  esp2_gateway_adapter to the native ESP3 transport to resolve Issue 204
+  end-to-end; this release provides the library-side API and tests for that
+  migration.
+- Real hardware acceptance evidence for every gateway family remains an
+  operational deployment responsibility.
+
 ## 2.0.0rc1
 
 - Added the NodOn-relevant D2-01-0F (single-channel) and D2-01-12
