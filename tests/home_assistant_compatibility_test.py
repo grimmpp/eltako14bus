@@ -19,6 +19,7 @@ from eltakobus.eep import (
     F6_01_01, F6_02_01, F6_02_02, F6_10_00, G5_3F_7F, H5_3F_7F,
     M5_38_08, VOC_SubstancesType, WindowHandlePosition,
 )
+from eltakobus.esp3 import ESP3MessageAdapter
 
 
 ADDRESS = bytes.fromhex("01020304")
@@ -68,6 +69,35 @@ class HomeAssistantCompatibilityTest(unittest.TestCase):
             M5_38_08(1).encode_message(ADDRESS),
         )
         self.assertEqual([message.org for message in messages], [7, 7, 7, 5, 5, 7, 5])
+
+    def test_h5_subsecond_variant_is_esp2_compatible_and_encodes_db0_0a(self):
+        """The HA cover command remains a normal 4BS message for ESP2 users."""
+        message = H5_3F_7F(
+            time=17.0,
+            command=0x01,
+            learn_button=1,
+            send_time_in_seconds=False,
+        ).encode_message(ADDRESS)
+
+        self.assertEqual(message.org, 0x07)
+        self.assertEqual(tuple(message.data), (0x00, 0xAA, 0x01, 0x0A))
+        self.assertTrue(hasattr(message, "serialize"))
+        self.assertEqual(len(message.body), 11)
+
+    def test_mgw_lan_candidate_path_converts_4bs_commands_to_esp3(self):
+        """The native adapter preserves outgoing HA 4BS commands for ESP3."""
+        message = H5_3F_7F(
+            time=17.0,
+            command=0x01,
+            learn_button=1,
+            send_time_in_seconds=False,
+        ).encode_message(ADDRESS)
+        packet = ESP3MessageAdapter().convert_esp2_to_esp3(message)
+
+        self.assertEqual(packet.packet_type, 1)
+        self.assertEqual(packet.rorg, 0xA5)
+        self.assertEqual(packet.data, [0xA5, 0x00, 0xAA, 0x01, 0x0A, *ADDRESS, 0x00])
+        self.assertEqual(packet.optional, [3, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00])
 
     def test_integration_read_only_profiles_are_explicit(self):
         """A5-09-0C and weather profiles remain usable for decoding."""
