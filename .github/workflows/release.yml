@@ -43,6 +43,11 @@ jobs:
           python tools/generate_sbom.py
           python -c "import json; d=json.load(open('docs/SBOM.spdx.json')); assert d['spdxVersion'] == 'SPDX-2.3'"
 
+      - name: Validate EEP reference and catalog
+        run: |
+          python tools/validate_eep_reference.py
+          python -m unittest tests.device_catalog_test
+
       - name: Build package
         run: python -m build
 

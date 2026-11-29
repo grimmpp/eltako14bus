@@ -5,6 +5,7 @@ import unittest
 from eltakobus.device_catalog import (
     DEVICE_CATALOG,
     catalog_eep_references,
+    catalog_validation_errors,
     describe_gateway_type,
     devices_for_eep,
     eep_device_mapping,
@@ -44,6 +45,9 @@ class DeviceCatalogTest(unittest.TestCase):
             with self.subTest(eep=eep):
                 self.assertIsNotNone(EEP.find(eep))
                 self.assertTrue(devices_for_eep(eep, include_sender=True))
+
+    def test_catalog_passes_structural_validation(self):
+        self.assertEqual((), catalog_validation_errors())
 
     def test_sender_profiles_are_available_for_actuators(self):
         """Outgoing actuator mappings are queryable separately from sensor EEPs."""

@@ -7,17 +7,18 @@ Their resources live in `tests/resources/conformance`.
 ## Current evidence level
 
 The framework intentionally distinguishes protocol conformance from ordinary
-regression coverage. At present, the executable records are derived only from
-data that was already in this repository:
+regression coverage. The executable records combine repository regressions with
+a small, explicitly provenanced set transcribed from the official D2-01-0E profile:
 
 - an ESP2 FAM14 poll from the passive hardware report;
 - existing ESP2 and ESP3 regression fixtures; and
-- existing D2 schema-parity fixtures.
+- existing D2 schema-parity fixtures; and
+- five D2-01-0E command/status/measurement vectors from EEP 2.6.8.
 
-These records prove compatibility and stable round trips. They are **not
-official specification vectors**. The current number of executable official
-vectors is therefore zero. Placeholder records make that gap machine-readable
-instead of implying a stronger assurance level.
+The official records are specification-derived examples, not hardware captures;
+they prove the documented bit layout and decoder semantics for those commands.
+Placeholder records remain for profiles and protocol areas that still lack an
+authoritative executable vector.
 
 ## Resource format
 
@@ -78,7 +79,7 @@ For each EEP schema vector, it verifies:
 
 ## Known gaps
 
-- No executable vector is yet tied to a reviewed official document revision.
+- Only D2-01-0E currently has reviewed official vectors.
 - ESP2 capture diversity is limited to FAM14 poll traffic; discovery is a
   repository regression fixture, not a hardware capture.
 - ESP3 has no hardware capture in the repository resource set.

@@ -1,0 +1,86 @@
+{
+  "format_version": 1,
+  "kind": "eep_profile",
+  "vectors": [
+    {
+      "id": "eep-official-d2-01-0e-set-output-on",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-01-0E",
+        "revision": "EEP 2.6.8",
+        "location": "D2-01-0E PDF, CMD 0x1 Actuator Set Output, table e2, offsets 4-23",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-01-0E",
+      "command": 1,
+      "payload_hex": "010064",
+      "expected_values": {"channel": 0, "dim_value": 0, "output_value": 100}
+    },
+    {
+      "id": "eep-official-d2-01-0e-status-query",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-01-0E",
+        "revision": "EEP 2.6.8",
+        "location": "D2-01-0E PDF, CMD 0x3 Actuator Status Query, table e2, offsets 4-15",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-01-0E",
+      "command": 3,
+      "payload_hex": "0300",
+      "expected_values": {"channel": 0}
+    },
+    {
+      "id": "eep-official-d2-01-0e-status-response",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-01-0E",
+        "revision": "EEP 2.6.8",
+        "location": "D2-01-0E PDF, CMD 0x4 Actuator Status Response, table e1, offsets 0-23",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-01-0E",
+      "command": 4,
+      "payload_hex": "0400e4",
+      "expected_values": {"channel": 0, "local_control": true, "output_value": 100}
+    },
+    {
+      "id": "eep-official-d2-01-0e-measurement-query-power",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-01-0E",
+        "revision": "EEP 2.6.8",
+        "location": "D2-01-0E PDF, CMD 0x6 Actuator Measurement Query, table e2, offsets 4-15",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-01-0E",
+      "command": 6,
+      "payload_hex": "0620",
+      "expected_values": {"channel": 0, "power_query": true}
+    },
+    {
+      "id": "eep-official-d2-01-0e-measurement-response-power",
+      "status": "executable",
+      "provenance": {
+        "kind": "official_specification",
+        "document": "EnOcean Equipment Profiles EEP 2.6.8, D2-01-0E",
+        "revision": "EEP 2.6.8",
+        "location": "D2-01-0E PDF, CMD 0x7 Actuator Measurement Response, table e1, offsets 4-47",
+        "transcribed_by": "codex",
+        "reviewed_by": "eltako14bus-maintainer"
+      },
+      "eep": "D2-01-0E",
+      "command": 7,
+      "payload_hex": "07600001e240",
+      "expected_values": {"channel": 0, "measurement_unit": 3, "measurement_value": 123456}
+    }
+  ]
+}

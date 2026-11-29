@@ -30,6 +30,8 @@ the old mislabeled decoder.
 - Added a standard-library SPDX 2.3 SBOM generator and checked-in dependency
   inventory covering optional transports, discovery, CLI and development
   packages.
+- Added five reviewed, executable D2-01-0E conformance vectors transcribed from
+  the official EEP 2.6.8 command tables, including command round-trip checks.
 
 #### Changed
 
@@ -50,6 +52,9 @@ the old mislabeled decoder.
   the new safety, authorization, dependency and D2 profile boundaries.
 - CI and release workflows now regenerate and structurally validate the SPDX
   SBOM alongside compilation and package checks.
+- CI and release workflows now validate the EEP reference and device catalog;
+  catalog validation rejects unknown profiles, malformed address counts,
+  incomplete PCT14 mappings and duplicate rows.
 
 #### Tests and compatibility
 

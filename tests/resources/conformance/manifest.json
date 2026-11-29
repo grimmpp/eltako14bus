@@ -13,6 +13,10 @@
     {
       "kind": "eep_schema",
       "file": "eep_schema.json"
+    },
+    {
+      "kind": "eep_profile",
+      "file": "eep_profile.json"
     }
   ]
 }

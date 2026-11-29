@@ -426,6 +426,46 @@ def catalog_eep_references() -> tuple[str, ...]:
     return tuple(sorted(eep_device_mapping(include_sender=True)))
 
 
+def catalog_validation_errors() -> tuple[str, ...]:
+    """Return structural and EEP-reference errors in :data:`DEVICE_CATALOG`."""
+    from .eep import EEP
+
+    errors = []
+    seen = set()
+    for index, entry in enumerate(DEVICE_CATALOG):
+        prefix = "entry %d" % index
+        for field in ('hw_type', 'brand', 'description'):
+            if not entry.get(field):
+                errors.append("%s is missing %s" % (prefix, field))
+        for field in ('eep', 'sender_eep'):
+            value = entry.get(field)
+            if value:
+                try:
+                    EEP.find(str(value).upper())
+                except (KeyError, TypeError):
+                    errors.append("%s has unknown %s %r" % (prefix, field, value))
+        address_count = entry.get('address_count')
+        if address_count is not None and (
+                not isinstance(address_count, int) or address_count < 1):
+            errors.append("%s has invalid address_count %r" % (prefix, address_count))
+        group = entry.get('pct14_function_group')
+        key_function = entry.get('pct14_key_function')
+        if (group is None) != (key_function is None):
+            errors.append("%s must define both PCT14 function fields" % prefix)
+        identity = tuple(sorted((key, repr(value)) for key, value in entry.items()))
+        if identity in seen:
+            errors.append("%s duplicates an earlier catalog entry" % prefix)
+        seen.add(identity)
+    return tuple(errors)
+
+
+def validate_catalog() -> None:
+    """Raise ``ValueError`` when the device catalog is inconsistent."""
+    errors = catalog_validation_errors()
+    if errors:
+        raise ValueError('; '.join(errors))
+
+
 def get_device_templates(platform: str, supported_eeps: list[str] = None,
                          supported_sender_eeps: list[str] = None) -> list[dict]:
     """Return configuration templates for one consumer platform/category.

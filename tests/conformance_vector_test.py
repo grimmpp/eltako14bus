@@ -13,6 +13,7 @@ from pathlib import Path
 import unittest
 
 from eltakobus.eep_schema import d2_compatibility_adapter
+from eltakobus.eep import EEP
 from eltakobus.esp2_frame import ESP2FrameParser
 from eltakobus.esp3_frame import ESP3Frame, ESP3FrameParser
 from eltakobus.message import ESP2Message, VLDMessage, prettify
@@ -95,7 +96,7 @@ class ConformanceVectorResourceTest(unittest.TestCase):
             and vector["provenance"]["kind"] == "official_specification"
         ]
         self.assertGreaterEqual(len(placeholders), 1)
-        self.assertEqual([], official_executable)
+        self.assertGreaterEqual(len(official_executable), 5)
 
 
 class ESP2ConformanceVectorTest(unittest.TestCase):
@@ -183,6 +184,29 @@ class EEPSchemaConformanceVectorTest(unittest.TestCase):
                         self.assertEqual(expected, actual)
                 for field_name, expected in vector.get("expected_status", {}).items():
                     self.assertEqual(expected, decoded[field_name].status.value)
+
+
+class EEPProfileConformanceVectorTest(unittest.TestCase):
+    """Run executable vectors transcribed from authoritative EEP tables."""
+
+    @classmethod
+    def setUpClass(cls):
+        _, suites = _load_suites()
+        cls.vectors = next(s for s in suites if s["kind"] == "eep_profile")["vectors"]
+
+    def test_d2010e_official_vectors_decode_and_round_trip_commands(self):
+        profile = EEP.find("D2-01-0E")
+        for vector in self.vectors:
+            with self.subTest(vector=vector["id"]):
+                message = VLDMessage(bytes(4), 0, bytes.fromhex(vector["payload_hex"]))
+                decoded = profile.decode_message(message)
+                self.assertEqual(vector["command"], decoded.command)
+                for field_name, expected in vector["expected_values"].items():
+                    self.assertEqual(expected, getattr(decoded, field_name))
+                if decoded.command in (profile.SET_OUTPUT, profile.STATUS_QUERY,
+                                       profile.MEASUREMENT_QUERY):
+                    encoded = decoded.encode_message(bytes(4))
+                    self.assertEqual(vector["payload_hex"], encoded.data.hex())
 
 
 if __name__ == "__main__":

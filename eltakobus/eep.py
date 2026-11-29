@@ -120,6 +120,11 @@ class EEP:
         else:
             return eep
 
+    @classmethod
+    def profiles(cls):
+        """Return a copy of the registered EEP profile mapping."""
+        return dict(cls.__sublasses_by_string)
+
 # ======================================
 # MARK: - Rocker switch
 # ======================================
