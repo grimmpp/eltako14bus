@@ -122,7 +122,10 @@ the corresponding physical property is returned as `None`.
 | EEP | Name | ORG | Fields and ranges |
 |---|---|---:|---|
 | D2-00-01 | RCP with temperature measurement and display | D2 | message IDs A–E: user actions, display content, repeated set point, temperature measurement and sensor configuration |
+| D2-01-0D | Electronic switch, one channel, without metering | D2 | D2-01 output/status commands; measurement commands are rejected |
 | D2-01-0E | Electronic switch with energy measurement | D2 | `command`; `channel` 0…31; `output_value` 0…100 %; `dim_value` 0…100 %; `local_control` 0…1; `measurement_unit`; `measurement_value`; output/status commands plus power/energy measurement query and response |
+| D2-01-0F | NodOn electronic switch, one channel, without metering | D2 | D2-01 output/status commands; only channel 0 is accepted |
+| D2-01-12 | NodOn electronic switch, two channels, without metering | D2 | D2-01 output/status commands; channels 0 and 1 are accepted |
 | D2-06-01 | Multisensor window handle | D2 | handle/window/button/alarm state; `temperature` −20…60 °C; `humidity` 0…100 %; `illumination` 0…60,000 lx; `battery_state` 0…100 % |
 | D2-14-40 | Indoor multisensor | D2 | `temperature` −40…60 °C; `humidity` 0…100 %; `illumination` 0…100,000 lx; three-axis acceleration −2.5…2.5 g |
 | D2-14-41 | Indoor multisensor with contact | D2 | D2-14-40 fields plus `contact` 0…1 |

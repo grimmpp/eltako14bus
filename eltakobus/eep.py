@@ -2952,6 +2952,49 @@ class D2_01_0E(EEP):
         return self.output_value != 0
 
 
+class _D2_01_NoMetering(D2_01_0E):
+    """D2-01 actuator variant without energy-measurement commands.
+
+    The EEP specification reuses the D2-01 command layouts for these
+    profiles, but the devices do not implement commands 0x5..0x7.  Keeping
+    the restriction in the profile class prevents accidentally sending a
+    measurement query to a NodOn relay that cannot answer it.
+    """
+    max_channel = 0
+    supports_measurement = False
+
+    @classmethod
+    def decode_message(cls, msg):
+        decoded = super().decode_message(msg)
+        if decoded.command in (cls.MEASUREMENT_QUERY, cls.MEASUREMENT_RESPONSE):
+            raise NotImplementedError(
+                "%s does not support D2-01 measurement commands" % cls.eep_string)
+        if getattr(decoded, "channel", 0) > cls.max_channel:
+            raise ValueError("%s supports only channel 0" % cls.eep_string)
+        return decoded
+
+    def encode_message(self, address):
+        if self.channel > self.max_channel:
+            raise ValueError("%s supports only channel 0" % self.eep_string)
+        if self.command in (self.MEASUREMENT_QUERY, self.MEASUREMENT_RESPONSE):
+            raise ValueError(
+                "%s does not support D2-01 measurement commands" % self.eep_string)
+        return super().encode_message(address)
+
+
+class D2_01_0D(_D2_01_NoMetering):
+    """D2-01 single-channel micro smart plug without metering."""
+
+
+class D2_01_0F(_D2_01_NoMetering):
+    """NodOn single-channel slot-in/in-wall actuator without metering."""
+
+
+class D2_01_12(_D2_01_NoMetering):
+    """NodOn two-channel slot-in/in-wall actuator without metering."""
+    max_channel = 1
+
+
 class D2_06_01(EEP):
     """Multisensor window handle, alarm and optional environment sensors."""
     metadata = EEPMetadata("", "Multisensor window handle",

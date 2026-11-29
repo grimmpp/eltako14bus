@@ -4,6 +4,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## 2.0.0rc1
 
+- Added the NodOn-relevant D2-01-0F (single-channel) and D2-01-12
+  (two-channel) profiles, including channel and no-metering validation.
+
 This release candidate contains the first protocol-focused v2 line. Existing
 ESP2 message classes and their established constructors remain available; the
 D2 correction below requires the documented migration for callers that used

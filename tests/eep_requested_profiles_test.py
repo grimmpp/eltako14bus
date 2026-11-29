@@ -9,14 +9,27 @@ import unittest
 from types import SimpleNamespace
 
 from eltakobus.eep import (
-    A5_13_02, A5_13_04, A5_14_01, A5_14_03, A5_14_05,
-    A5_14_07, A5_14_08, D2_00_01, D2_00_01_LegacyWindowHandle,
+    A5_13_02,
+    A5_13_04,
+    A5_14_01,
+    A5_14_03,
+    A5_14_05,
+    A5_14_07,
+    A5_14_08,
+    D2_00_01,
+    D2_01_0D,
     D2_01_0E,
-    D2_06_01, D2_14_40, D2_14_41, EEP,
+    D2_01_0F,
+    D2_01_12,
+    D2_06_01,
+    D2_14_40,
+    D2_14_41,
+    EEP,
+    D2_00_01_LegacyWindowHandle,
 )
 from eltakobus.error import NotImplementedError as EEPNotImplementedError
-from eltakobus.message import Regular4BSMessage, VLDMessage
 from eltakobus.esp3 import ESP3MessageAdapter
+from eltakobus.message import Regular4BSMessage, VLDMessage
 
 
 def four_bs(data):
@@ -123,6 +136,30 @@ class TestRequestedD2Profiles(unittest.TestCase):
         decoded = D2_01_0E.decode_message(VLDMessage(bytes(4), 0, measurement))
         self.assertEqual((3, 123456),
                          (decoded.measurement_unit, decoded.measurement_value))
+
+    def test_nodon_single_channel_variants_reuse_d201_layout_without_metering(self):
+        """NodOn 1-channel variants accept output/status, not meter commands."""
+        for profile in (D2_01_0D, D2_01_0F):
+            command = profile(command=profile.SET_OUTPUT, channel=0,
+                              output_value=100)
+            decoded = profile.decode_message(command.encode_message(bytes(4)))
+            self.assertEqual((profile.eep_string, 1, 0, 100),
+                             (profile.eep_string, decoded.command,
+                              decoded.channel, decoded.output_value))
+            with self.assertRaises(ValueError):
+                profile(command=profile.MEASUREMENT_QUERY,
+                        channel=0).encode_message(bytes(4))
+
+    def test_nodon_two_channel_variant_allows_channel_one(self):
+        """NodOn D2-01-12 exposes two output channels and no metering."""
+        command = D2_01_12(command=D2_01_12.SET_OUTPUT, channel=1,
+                            output_value=100)
+        decoded = D2_01_12.decode_message(command.encode_message(bytes(4)))
+        self.assertEqual((1, 1, 100),
+                         (decoded.command, decoded.channel, decoded.output_value))
+        with self.assertRaises(ValueError):
+            D2_01_12(command=D2_01_12.SET_OUTPUT, channel=2,
+                     output_value=100).encode_message(bytes(4))
 
     def test_d20601_reports_unsupported_message_type(self):
         """Only the migrated sensor-values variant is claimed as implemented."""
