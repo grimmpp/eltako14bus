@@ -1,6 +1,7 @@
-"""ESP2 gateway transports.
+"""ESP2-over-TCP gateway transport.
 
-This module contains the TCP transport used by the ESP2 gateway adapter.  It
+This module contains the TCP transport used to transfer ESP2 telegrams over a
+TCP gateway.  It
 speaks the same 14-byte ESP2 telegrams as :class:`RS485SerialInterfaceV2`,
 which makes it usable with the existing ``BusInterface`` API.
 
@@ -63,7 +64,7 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         threading.Thread.__init__(self, daemon=True)
         self.host = host
         self.port = port
-        self.log = log or logging.getLogger("eltakobus.esp2_gateway")
+        self.log = log or logging.getLogger("eltakobus.esp2_tcp")
         self.delay_message = delay_message
         self._reconnection_timeout = reconnection_timeout
         self._auto_reconnect = auto_reconnect

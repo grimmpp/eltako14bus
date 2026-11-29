@@ -15,7 +15,8 @@ import unittest
 from pathlib import Path
 
 from eltakobus.error import TimeoutError
-from eltakobus.esp2_gateway import ESP2TCPSerialInterface
+from eltakobus.esp2_tcp import ESP2TCPSerialInterface
+from eltakobus.esp2_gateway import ESP2TCPSerialInterface as LegacyESP2TCPSerialInterface
 from eltakobus.message import EltakoDiscoveryReply, EltakoDiscoveryRequest
 from eltakobus.transport_metrics import TransportMetrics
 
@@ -69,6 +70,9 @@ class FakeSocket:
 
 
 class TestESP2TCPSerialInterface(unittest.TestCase):
+    def test_legacy_module_reexports_canonical_transport(self):
+        self.assertIs(ESP2TCPSerialInterface, LegacyESP2TCPSerialInterface)
+
     def test_replays_all_recorded_passive_frames(self):
         """Every captured hardware frame passes through the TCP adapter parser."""
         report_path = Path(__file__).parent / "resources" / "hardware_test_AQ028YCS_passive_report.json"

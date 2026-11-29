@@ -15,6 +15,7 @@ names in `docs/` remain stable while the reading order stays clear.
 | [ESP2 tutorial](TUTORIAL_ESP2.md) | Read and use the legacy Eltako/ESP2 transport. |
 | [ESP3 tutorial](TUTORIAL_ESP3.md) | Decode native ESP3 streams and use USB readers. |
 | [EEP reference](EEP_REFERENCE.md) | Find implemented profiles, fields, units and ranges. |
+| [Examples](../examples/README.md) | Runnable serial, TCP, LAN discovery and offline usage examples. |
 
 ### 2. Application features
 

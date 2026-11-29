@@ -9,7 +9,7 @@ python -m pip install 'eltako14bus[serial]'
 
 ```python
 import asyncio
-from eltakobus.esp2_gateway import ESP2TCPSerialInterface
+from eltakobus.esp2_tcp import ESP2TCPSerialInterface
 from eltakobus.message import EltakoDiscoveryReply, EltakoDiscoveryRequest
 
 

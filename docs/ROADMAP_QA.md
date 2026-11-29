@@ -48,7 +48,7 @@ pytest -q \
   tests/roadmap_qa_test.py \
   tests/esp2_frame_test.py \
   tests/serial_test.py \
-  tests/esp2_gateway_test.py \
+  tests/esp2_tcp_test.py \
   tests/serial_import_test.py
 ```
 

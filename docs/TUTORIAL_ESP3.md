@@ -30,6 +30,21 @@ async with ESP3Dispatcher(frame_transport) as dispatcher:
     response = await dispatcher.execute(ESP3Command(0x08), timeout=1)
 ```
 
+For a gateway exposing native ESP3 frames over TCP, use the built-in
+`ESP3TCPTransport`:
+
+```python
+from eltakobus.esp3_dispatcher import ESP3Dispatcher
+from eltakobus.esp3_tcp import ESP3TCPTransport
+
+async with ESP3Dispatcher(ESP3TCPTransport("192.168.1.50", 5000)) as dispatcher:
+    radio = await dispatcher.receive_radio()
+    print(radio.sender.hex(), radio.payload.hex())
+```
+
+The runnable version is
+[`examples/esp3_tcp_gateway.py`](../examples/esp3_tcp_gateway.py).
+
 For an offline executable reading hexadecimal chunks from stdin, see
 [`examples/esp3_decode_stream.py`](../examples/esp3_decode_stream.py).
 

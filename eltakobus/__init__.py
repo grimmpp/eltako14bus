@@ -15,6 +15,7 @@ from .esp3_frame import *
 from .esp2_frame import *
 from .esp3_packet import *
 from .esp3_dispatcher import *
+from .esp3_tcp import *
 from .eep_schema import *
 from .ute import *
 from .teach_in_session import *
@@ -24,7 +25,7 @@ from .memory_session import *
 from .diagnostic_snapshot import *
 from .transport_metrics import *
 from .bus import *
-from .esp2_gateway import *
+from .esp2_tcp import *
 from .esp3 import *
 # Keep transport/tool extras optional: passive gateway scanning and message parsing should also
 # work in a minimal installation without aiocoap or PyYAML.

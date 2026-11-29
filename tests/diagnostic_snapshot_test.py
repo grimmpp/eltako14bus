@@ -12,7 +12,7 @@ from eltakobus.diagnostic_snapshot import (
     snapshot_transport,
 )
 from eltakobus.esp2_frame import ESP2FrameParser
-from eltakobus.esp2_gateway import ESP2TCPSerialInterface
+from eltakobus.esp2_tcp import ESP2TCPSerialInterface
 from eltakobus.esp3_dispatcher import ESP3Dispatcher
 from eltakobus.esp3_frame import ESP3Frame, ESP3FrameParser
 from eltakobus.message import EltakoDiscoveryReply

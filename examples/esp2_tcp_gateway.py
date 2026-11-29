@@ -4,7 +4,7 @@
 import argparse
 import asyncio
 
-from eltakobus.esp2_gateway import ESP2TCPSerialInterface
+from eltakobus.esp2_tcp import ESP2TCPSerialInterface
 from eltakobus.message import EltakoDiscoveryReply, EltakoDiscoveryRequest
 from eltakobus.transport_metrics import TransportMetrics
 

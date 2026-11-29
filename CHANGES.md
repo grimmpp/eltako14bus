@@ -33,6 +33,15 @@ the old mislabeled decoder.
 
 #### Changed
 
+- Renamed the canonical ESP2-over-TCP transport module to
+  `eltakobus.esp2_tcp` so its TCP transfer role is explicit. The former
+  `eltakobus.esp2_gateway` module remains as a compatibility re-export.
+- Added asynchronous `ESP3TCPTransport` for native ESP3 frames over TCP,
+  including incremental framing, CRC validation, reconnect handling and direct
+  compatibility with `ESP3Dispatcher`.
+- Added runnable examples for ESP2 serial, ESP3-over-TCP, LAN discovery and
+  offline EEP decoding, plus an index describing the hardware and dependency
+  requirements of every example.
 - Exported UTE authorization and memory safety APIs from their explicit modules
   and the package root without changing existing session constructors or
   transport contracts.

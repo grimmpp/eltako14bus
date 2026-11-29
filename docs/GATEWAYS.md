@@ -15,8 +15,8 @@ product name.
 | `enocean-usb300` / USB300 | EnOcean USB transceiver | ESP3 | native ESP3 parser/models; transport supplied by the application | device-specific |
 | `esp3-gateway` / MGW USB | ESP3 radio gateway | ESP3 | native ESP3 parser/models; transport supplied by the application | device-specific |
 | `lan-gw-esp2` | Network gateway exposing ESP2 | ESP2 over TCP | `ESP2TCPSerialInterface` | not applicable |
-| `lan` / MGW LAN | Network gateway exposing ESP3 or vendor protocol | commonly ESP3/network protocol | application-specific transport; native ESP3 models can be used after framing | not applicable |
-| `mgw-lan`, `eul_lan` | Catalog classifications for LAN gateways | product-dependent | no dedicated adapter in this package | not applicable |
+| `lan` / MGW LAN | Network gateway exposing ESP3 or vendor protocol | commonly ESP3/network protocol | `ESP3TCPTransport` when native ESP3 frames are exposed; otherwise application-specific | not applicable |
+| `mgw-lan`, `eul_lan` | Catalog classifications for LAN gateways | product-dependent | `ESP3TCPTransport` for native ESP3 endpoints; vendor protocol otherwise | not applicable |
 
 `GatewayDeviceType` also contains the stable names used by the catalog and
 diagnostic helpers. The catalog includes a few hardware aliases such as
@@ -61,7 +61,7 @@ For a LAN adapter that forwards the Eltako ESP2 stream, use
 `ESP2TCPSerialInterface`:
 
 ```python
-from eltakobus.esp2_gateway import ESP2TCPSerialInterface
+from eltakobus.esp2_tcp import ESP2TCPSerialInterface
 
 bus = ESP2TCPSerialInterface(
     "192.168.1.50",
@@ -99,9 +99,25 @@ for frame in parser.feed(raw_bytes_from_your_transport):
 
 `RadioTelegram`, `ESP3Response`, `ESP3Event`, `ESP3Command` and
 `ESP3Dispatcher` preserve ESP3 information without requiring the historic
-`enocean` package. This package currently does not open a dedicated ESP3
-serial/TCP device itself; an application or gateway adapter supplies raw ESP3
-bytes and can then use the native parser and dispatcher.
+`enocean` package. For serial devices, an application still supplies the raw
+ESP3 byte stream; for native ESP3-over-TCP gateways, the package provides the
+transport shown below.
+
+For gateways that expose native ESP3 frames over TCP, the library now provides
+an asynchronous transport:
+
+```python
+from eltakobus.esp3_dispatcher import ESP3Dispatcher
+from eltakobus.esp3_tcp import ESP3TCPTransport
+
+transport = ESP3TCPTransport("192.168.1.50", port=5000)
+async with ESP3Dispatcher(transport) as dispatcher:
+    radio = await dispatcher.receive_radio()
+```
+
+The transport handles TCP fragmentation, ESP3 framing/CRC validation and
+optional reconnects. It does not identify or configure vendor-specific gateway
+protocols; the endpoint must provide native ESP3 frames.
 
 ### CoAP gateways
 
