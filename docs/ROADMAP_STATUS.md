@@ -116,6 +116,9 @@ The current milestone round is split into disjoint tasks:
 27. Added a fail-closed secure teach-in proof boundary and an evidence-backed
     exact device/firmware memory-profile catalog. Gateway reports already
     include opt-in transport metrics and now document that integration.
+28. Added Ruff/mypy CI configuration, message-classification fuzz coverage,
+    reproducible protocol benchmarks, a public API/deprecation policy and a
+    separate 2.0.0 release-readiness checklist.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,
@@ -171,13 +174,13 @@ application confirmation and are validated using replay/fake transports first.
   D2-00-01 and D2-01-0E coverage;
 - EEP metadata/reference generation and device-catalog variant validation;
 - static typing, linting and dependency/license policy checks beyond SBOM shape;
-- property/fuzz-style bounded parser tests and documented performance baselines;
+- documented performance baselines on target environments;
 - hardware-backed serial reconnect acceptance testing remains open; callback-
   safe requests are complete for the serial and TCP transports.
 - richer gateway metrics aggregation beyond the existing diagnostic report;
 - bounded-queue/backpressure policy is implemented as an opt-in queue limit;
 - a versioned public-API deprecation policy and stable 2.x release-readiness
-  report.
+  report. The policy and report are now documented; hardware/build gates remain.
 
 ## Next iteration recommendation
 

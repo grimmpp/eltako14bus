@@ -71,6 +71,9 @@ the old mislabeled decoder.
   cryptographic primitive.
 - Added an evidence-backed `MemorySafetyProfileCatalog` for exact device and
   firmware profile selection; unverified or unknown profiles fail closed.
+- Added static-quality configuration for Ruff and mypy, deterministic message
+  classification fuzz coverage, a protocol benchmark tool, and a documented
+  public API/deprecation policy for the stable 2.x line.
 
 #### Tests and compatibility
 

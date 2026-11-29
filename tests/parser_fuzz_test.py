@@ -5,6 +5,7 @@ import unittest
 
 from eltakobus.esp2_frame import ESP2FrameParser
 from eltakobus.esp3_frame import ESP3Frame, ESP3FrameParser
+from eltakobus.message import classify_message
 
 
 class ParserFuzzTest(unittest.TestCase):
@@ -34,6 +35,13 @@ class ParserFuzzTest(unittest.TestCase):
         frames = parser.feed(b"noise" + bytes(corrupted) + valid)
         self.assertEqual([ESP3Frame(4, b"\x01\x02", b"\x03")], frames)
         self.assertTrue(parser.errors)
+
+    def test_message_classification_is_total_for_arbitrary_bounded_input(self):
+        randomizer = random.Random(0xC1A55)
+        for _ in range(1000):
+            data = bytes(randomizer.randrange(256) for _ in range(randomizer.randrange(40)))
+            result = classify_message(data)
+            self.assertTrue(result is None or isinstance(result, type))
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ jobs:
       - name: Install package, test tools, and build tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[serial,coap,eltakotool]'
+          python -m pip install -e '.[serial,coap,eltakotool,quality]'
           python -m pip install pytest build twine
 
       - name: Run tests
@@ -37,6 +37,11 @@ jobs:
 
       - name: Compile sources
         run: python -m compileall -q eltakobus tests eltakotool.py
+
+      - name: Static quality checks
+        run: |
+          ruff check eltakobus/secure_teach_in.py tools/benchmark_protocol.py tests/parser_fuzz_test.py
+          mypy
 
       - name: Generate and validate SBOM
         run: |

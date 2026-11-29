@@ -9,6 +9,7 @@ extras_require = {
     'discovery': ['zeroconf'],
     # Not usable yet as it's not exported via an entry point
     'eltakotool': ['pyyaml', 'pyxdg'],
+    'quality': ['mypy>=1.10', 'ruff>=0.6'],
 }
 
 with open("README.md", "r") as fh:

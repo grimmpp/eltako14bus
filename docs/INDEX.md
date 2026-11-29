@@ -29,6 +29,8 @@ names in `docs/` remain stable while the reading order stays clear.
 | [Transactions](TRANSACTIONS.md) | Request/response matching, retries and cancellation. |
 | [Diagnostics](DIAGNOSTICS.md) | Passive snapshots, metrics and support reports. |
 | [Secure teach-in](SECURE_TEACH_IN.md) | Gateway/cryptographic proof boundary for UTE. |
+| [API policy](API_POLICY.md) | Public surface, compatibility and deprecation rules. |
+| [2.0.0 readiness](RELEASE_READINESS_2.0.0.md) | Stable-release gates and promotion procedure. |
 
 ### 3. Protocol and architecture
 
