@@ -66,6 +66,11 @@ the old mislabeled decoder.
 - Added optional bounded receive queues to serial, ESP2/TCP and ESP3/TCP
   transports so applications can apply explicit backpressure.
 - Added an independently sourced D2-00-01 Message-A vector from EEP 2.6.8.
+- Added a fail-closed `SecureTeachInPolicy` boundary for gateway- or
+  cryptography-backed proof verification without implementing or simulating a
+  cryptographic primitive.
+- Added an evidence-backed `MemorySafetyProfileCatalog` for exact device and
+  firmware profile selection; unverified or unknown profiles fail closed.
 
 #### Tests and compatibility
 
@@ -76,6 +81,9 @@ the old mislabeled decoder.
   persistence.
 - Added memory-session tests proving protected rows, unaligned writes and
   unsupported rollback are rejected without exchanges on the bus.
+- Added secure-proof, profile-catalog and gateway-diagnostics coverage for
+  missing/expired proof, verifier failure, evidence requirements and embedded
+  transport metrics.
 - Existing ESP2/ESP3, UTE, EEP, memory-session and device-registry APIs remain
   backward compatible; secure radio authentication and automatic teach-in
   enrollment remain outside this library-level release.

@@ -20,6 +20,7 @@ from .eep_schema import *
 from .ute import *
 from .teach_in_session import *
 from .ute_authorization import *
+from .secure_teach_in import *
 from .device_registry import *
 from .memory_session import *
 from .diagnostic_snapshot import *

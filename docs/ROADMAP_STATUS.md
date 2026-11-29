@@ -113,6 +113,9 @@ The current milestone round is split into disjoint tasks:
 26. Added CLI JSON recording/replay commands, bounded receive-queue options for
     serial and TCP transports, and an official D2-00-01 message-A vector from
     EEP 2.6.8.
+27. Added a fail-closed secure teach-in proof boundary and an evidence-backed
+    exact device/firmware memory-profile catalog. Gateway reports already
+    include opt-in transport metrics and now document that integration.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,
@@ -160,19 +163,19 @@ application confirmation and are validated using replay/fake transports first.
 
 ## Open after the latest iteration
 
-- secure teach-in authorization, replay protection and audit semantics;
-- actuator-specific memory-write rollback semantics and catalog profiles;
-- independently reviewed D2-00-01 and other official vector expansion with
-  recorded source revisions;
+- application-specific secure-proof providers and independently reviewed
+  cryptographic/gateway deployments;
+- independently verified actuator-specific memory-write profiles and rollback
+  semantics for additional device/firmware combinations;
+- further independently reviewed official EEP vectors beyond the current
+  D2-00-01 and D2-01-0E coverage;
 - EEP metadata/reference generation and device-catalog variant validation;
 - static typing, linting and dependency/license policy checks beyond SBOM shape;
 - property/fuzz-style bounded parser tests and documented performance baselines;
-- serial transport reconnect requests and higher-level reconnect/report
-  integration remain open; callback-safe requests are complete for both TCP
-  transports.
-- higher-level gateway metrics/report integration and recording/replay CLI
-  commands, if this can be done without changing legacy timing;
-- bounded-queue/backpressure policy for long-running streams;
+- hardware-backed serial reconnect acceptance testing remains open; callback-
+  safe requests are complete for the serial and TCP transports.
+- richer gateway metrics aggregation beyond the existing diagnostic report;
+- bounded-queue/backpressure policy is implemented as an opt-in queue limit;
 - a versioned public-API deprecation policy and stable 2.x release-readiness
   report.
 

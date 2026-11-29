@@ -15,6 +15,8 @@ from eltakobus.memory_session import (
     MemorySession,
     MemorySessionStatus,
     MemorySafetyProfile,
+    MemorySafetyProfileCatalog,
+    MemorySafetyProfileRecord,
     MemoryValidationError,
 )
 from eltakobus.message import EltakoMemoryRequest, EltakoMemoryResponse, EltakoMessage
@@ -63,6 +65,16 @@ class FakeMemoryBus:
 
 class TestMemorySession(unittest.TestCase):
     """Verify safe defaults, validation, confirmation and recovery semantics."""
+
+    def test_profile_catalog_requires_evidence_and_verified_resolution(self):
+        catalog = MemorySafetyProfileCatalog()
+        catalog.register(MemorySafetyProfileRecord(
+            "FAM14", MemorySafetyProfile(protected_rows=frozenset({1})),
+            source="manufacturer bulletin TEST-1", verified=True,
+        ))
+        self.assertEqual(frozenset({1}), catalog.resolve("fam14").protected_rows)
+        with self.assertRaises(MemoryValidationError):
+            catalog.resolve("unknown")
 
     def test_safety_profile_rejects_protected_and_unaligned_rows_before_io(self):
         async def scenario():

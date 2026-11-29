@@ -9,10 +9,35 @@ import eltakobus
 from eltakobus.teach_in_session import UTESessionStatus, UTETeachInSession
 from eltakobus.ute import UTEResponseCode
 from eltakobus.ute_authorization import UTEAuthorizationPolicy
+from eltakobus.secure_teach_in import SecureTeachInPolicy, SecureTeachInProof
 from tests.teach_in_session_test import FakeTransport, GATEWAY, query
 
 
 class TestUTEAuthorizationPolicy(unittest.TestCase):
+    def test_secure_policy_requires_external_proof_and_audits_decision(self):
+        async def scenario():
+            policy = SecureTeachInPolicy(
+                lambda request, proof: proof.key_id == "gateway-key",
+                allowed_algorithms={"gateway-ed25519"},
+                clock=lambda: 100.0,
+            )
+            request = query()
+            parsed = request
+            # ``query`` is the test telegram; the session helper exposes the
+            # parsed request through the same UTE model used by production.
+            from eltakobus.ute import UTERequest
+            ute_request = UTERequest.from_telegram(parsed)
+            denied = await policy(ute_request)
+            proof = SecureTeachInProof("gateway-ed25519", "gateway-key", b"sig", 99.0, 110.0)
+            accepted = await policy.authorize(ute_request, proof)
+            return policy, denied, accepted
+
+        policy, denied, accepted = asyncio.run(scenario())
+        self.assertEqual(UTEResponseCode.NOT_ACCEPTED, denied)
+        self.assertEqual(UTEResponseCode.TEACH_IN_ACCEPTED, accepted)
+        self.assertEqual(["proof_missing", "verified"],
+                         [entry.reason for entry in policy.audit])
+
     def test_allow_lists_and_scope_are_audited(self):
         async def scenario():
             transport = FakeTransport()

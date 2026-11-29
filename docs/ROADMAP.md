@@ -115,6 +115,11 @@ Acceptance requires no automatic enrollment, no response from parsing alone,
 bounded decision time and a structured audit result. Existing UTE models,
 response codes and `LearnedDeviceRegistry` JSON records remain readable.
 
+The library now also exposes `SecureTeachInPolicy` and opaque
+`SecureTeachInProof` records. These define the fail-closed integration boundary
+for an external gateway or cryptographic verifier; they deliberately do not
+implement authentication primitives or key management.
+
 ### M2: device-specific memory safety
 
 - Extend the memory catalog with protected ranges, write granularity and
@@ -127,9 +132,10 @@ Acceptance requires a no-I/O validation test for every rejected plan, replay
 coverage for successful and failed writes, and preservation of the existing
 `MemoryPlan`/session constructors.
 
-The generic `MemorySafetyProfile` slice is implemented. Device-specific
-profiles still require independently verified manufacturer/firmware evidence;
-the library does not infer protected rows from a product name.
+The generic `MemorySafetyProfile` slice and an evidence-backed
+`MemorySafetyProfileCatalog` are implemented. Device-specific records still
+require independently verified manufacturer/firmware evidence; the library
+does not infer protected rows from a product name.
 
 ### M3: official EEP conformance and catalog quality
 
@@ -158,6 +164,11 @@ result objects or `EEP.find()` behavior.
 Acceptance requires deterministic virtual-bus tests for disconnect/reconnect,
 concurrent producers, cancellation and backpressure. Legacy timing, callback
 ordering, constructors and default queue behavior remain unchanged.
+
+The TCP/serial reconnect controls, opt-in receive queue limits, JSON recording
+and replay commands, and transport metrics in gateway diagnostics are now
+implemented. Remaining work is richer metrics aggregation and hardware
+acceptance testing.
 
 ### M5: quality, security and release readiness
 

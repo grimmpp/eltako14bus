@@ -50,6 +50,11 @@ transport, the threaded ESP2 serial transport and ESP2-over-TCP gateways.
 Queue depths are momentary observations. They are useful for health monitoring
 but must not be interpreted as transaction acknowledgements.
 
+`snapshot_gateway()` embeds the same transport metrics in the gateway report,
+alongside identity and ESP3 dispatcher counters. This makes one report suitable
+for support bundles and monitoring without separately reading the metrics
+collector.
+
 For cumulative transport telemetry, use the optional, transport-neutral
 `TransportMetrics` collector. Existing transports can report successful sends,
 receives, retries and connection transitions without changing their public

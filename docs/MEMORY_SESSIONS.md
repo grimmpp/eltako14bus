@@ -90,6 +90,24 @@ profile = MemorySafetyProfile(
 session = MemorySession(bus, 5, safety_profile=profile)
 ```
 
+For production integrations, register such profiles in a
+`MemorySafetyProfileCatalog` together with the exact device/firmware identity
+and manufacturer evidence. The catalog never guesses from a product name and
+refuses to resolve unverified records for writes:
+
+```python
+from eltakobus.memory_session import (
+    MemorySafetyProfileCatalog, MemorySafetyProfileRecord,
+)
+
+catalog = MemorySafetyProfileCatalog()
+catalog.register(MemorySafetyProfileRecord(
+    "FAM14", profile, firmware="1.2.3",
+    source="manufacturer bulletin MB-123", verified=True,
+))
+profile = catalog.resolve("FAM14", "1.2.3")
+```
+
 Protected rows and unaligned rows are rejected while planning. If rollback is
 not supported, confirmed execution with the default `rollback=True` is
 rejected before reading the current image for the write operation. Passing

@@ -67,6 +67,65 @@ class MemorySafetyProfile:
             raise TypeError("rollback_note must be a string or None")
 
 
+@dataclass(frozen=True, slots=True)
+class MemorySafetyProfileRecord:
+    """Auditable association between a device identity and a safety profile."""
+
+    device_model: str
+    profile: MemorySafetyProfile
+    source: str
+    firmware: Optional[str] = None
+    verified: bool = False
+
+    def __post_init__(self) -> None:
+        if not self.device_model or not isinstance(self.device_model, str):
+            raise ValueError("device_model must be a non-empty string")
+        if not isinstance(self.profile, MemorySafetyProfile):
+            raise TypeError("profile must be a MemorySafetyProfile")
+        if not self.source or not isinstance(self.source, str):
+            raise ValueError("source must identify the evidence for this profile")
+        if self.firmware is not None and not isinstance(self.firmware, str):
+            raise TypeError("firmware must be a string or None")
+        if not isinstance(self.verified, bool):
+            raise TypeError("verified must be a boolean")
+
+
+class MemorySafetyProfileCatalog:
+    """Explicit registry for evidence-backed, device-specific memory rules.
+
+    The library never guesses a profile from a product name.  Applications or
+    integrations register a profile together with manufacturer/firmware
+    evidence and may resolve only records marked ``verified`` for writes.
+    """
+
+    def __init__(self) -> None:
+        self._records: dict[tuple[str, Optional[str]], MemorySafetyProfileRecord] = {}
+
+    def register(self, record: MemorySafetyProfileRecord) -> None:
+        if not isinstance(record, MemorySafetyProfileRecord):
+            raise TypeError("record must be a MemorySafetyProfileRecord")
+        key = (record.device_model.upper(), record.firmware)
+        if key in self._records:
+            raise ValueError("memory safety profile already registered for %s" % (key,))
+        self._records[key] = record
+
+    def resolve(self, device_model: str, firmware: Optional[str] = None) -> MemorySafetyProfile:
+        """Return a verified exact or model-wide profile, or fail closed."""
+        keys = ((device_model.upper(), firmware), (device_model.upper(), None))
+        for key in keys:
+            record = self._records.get(key)
+            if record is not None:
+                if not record.verified:
+                    raise MemoryValidationError(
+                        "memory safety profile is not independently verified: %s" % record.source
+                    )
+                return record.profile
+        raise MemoryValidationError("no verified memory safety profile for %s" % device_model)
+
+    def records(self) -> tuple[MemorySafetyProfileRecord, ...]:
+        return tuple(self._records.values())
+
+
 class MemorySessionStatus(str, Enum):
     """Terminal state of one memory session operation."""
 
@@ -478,6 +537,8 @@ __all__ = [
     "MemorySessionResult",
     "MemorySessionStatus",
     "MemorySafetyProfile",
+    "MemorySafetyProfileCatalog",
+    "MemorySafetyProfileRecord",
     "MemorySnapshot",
     "MemoryValidationError",
 ]

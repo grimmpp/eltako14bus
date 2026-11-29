@@ -28,6 +28,7 @@ names in `docs/` remain stable while the reading order stays clear.
 | [Memory sessions](MEMORY_SESSIONS.md) | Dry-run, confirmation, verification and rollback boundaries. |
 | [Transactions](TRANSACTIONS.md) | Request/response matching, retries and cancellation. |
 | [Diagnostics](DIAGNOSTICS.md) | Passive snapshots, metrics and support reports. |
+| [Secure teach-in](SECURE_TEACH_IN.md) | Gateway/cryptographic proof boundary for UTE. |
 
 ### 3. Protocol and architecture
 
