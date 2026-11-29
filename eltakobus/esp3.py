@@ -16,6 +16,7 @@ import logging
 
 from .message import ESP2Message, RPSMessage, Regular1BSMessage, Regular4BSMessage, VLDMessage, prettify
 from .radio import RadioTelegram, TelegramDirection
+from .esp3_frame import ESP3Frame, ESP3_PACKET_RADIO_ERP1
 
 
 class _NativeESP3Packet:
@@ -107,6 +108,22 @@ class ESP3MessageAdapter:
             self.log.warning("Ignoring ESP2-to-ESP3 conversion error: %s", exc)
             return None
 
+    def convert_esp2_to_esp3_frame(self, message):
+        """Convert a legacy radio message into a native ESP3 frame.
+
+        This is the dependency-free send path for applications migrating from
+        the old esp2_gateway_adapter. Unlike the legacy adapter it does not
+        parse EEP.xml and therefore does not trigger blocking import-time work.
+        """
+        packet = self.convert_esp2_to_esp3(message)
+        if packet is None:
+            return None
+        return ESP3Frame(
+            packet_type=ESP3_PACKET_RADIO_ERP1,
+            data=bytes(packet.data),
+            optional=bytes(packet.optional),
+        )
+
     def convert_vld_to_esp3(
         self,
         message,
@@ -144,6 +161,29 @@ class ESP3MessageAdapter:
         packet.rorg = 0xD2
         packet.packet_type = 1
         return packet
+
+    def convert_vld_to_esp3_frame(
+        self,
+        message,
+        destination,
+        *,
+        rssi_dbm=-255,
+        security_level=0,
+        subtelegram_count=3,
+    ):
+        """Convert an addressed VLD message into a native ESP3 frame."""
+        packet = self.convert_vld_to_esp3(
+            message,
+            destination,
+            rssi_dbm=rssi_dbm,
+            security_level=security_level,
+            subtelegram_count=subtelegram_count,
+        )
+        return ESP3Frame(
+            packet_type=ESP3_PACKET_RADIO_ERP1,
+            data=bytes(packet.data),
+            optional=bytes(packet.optional),
+        )
 
     def convert_esp3_to_esp2(self, packet):
         """Return a prettified ESP2 message, or ``None`` on bad input.

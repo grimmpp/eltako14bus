@@ -75,6 +75,34 @@ class TestESP3MessageAdapter(unittest.TestCase):
         self.assertEqual(packet.data, [0xD2, 1, 0, 0, 100, 0xFF, 0xC3, 0x32, 0x2B, 0])
         self.assertEqual(packet.optional, [3, 5, 0x1C, 0x0D, 0x4F, 255, 0])
 
+    def test_native_frame_conversion_is_ready_for_async_esp3_transport(self):
+        """Legacy HA messages can be sent without the external adapter."""
+        message = Regular4BSMessage(
+            address=bytes.fromhex("ffe5c647"),
+            status=0,
+            data=bytes.fromhex("00aa010a"),
+            outgoing=True,
+        )
+        frame = self.adapter.convert_esp2_to_esp3_frame(message)
+
+        self.assertTrue(frame.is_radio_erp1)
+        self.assertEqual(
+            frame.radio_erp1.payload,
+            bytes.fromhex("00aa010a"),
+        )
+        self.assertEqual(frame.radio_erp1.sender, bytes.fromhex("ffe5c647"))
+        self.assertEqual(frame.optional, bytes((3, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0)))
+        self.assertEqual(
+            frame.to_bytes(),
+            bytes.fromhex(
+                "55000a0701"
+                "eb"
+                "a500aa010affe5c64700"
+                "03ffffffffff00"
+                "28"
+            ),
+        )
+
     def test_legacy_factory_is_explicit(self):
         """Legacy enocean packet construction remains an application opt-in."""
         packets = []
