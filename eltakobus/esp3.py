@@ -15,6 +15,7 @@ are logged and ignored instead of terminating the communicator thread.
 import logging
 
 from .message import ESP2Message, RPSMessage, Regular1BSMessage, Regular4BSMessage, VLDMessage, prettify
+from .radio import RadioTelegram, TelegramDirection
 
 
 class _NativeESP3Packet:
@@ -105,6 +106,44 @@ class ESP3MessageAdapter:
         except (TypeError, ValueError, IndexError, AttributeError) as exc:
             self.log.warning("Ignoring ESP2-to-ESP3 conversion error: %s", exc)
             return None
+
+    def convert_vld_to_esp3(
+        self,
+        message,
+        destination,
+        packet_factory=None,
+        *,
+        rssi_dbm=-255,
+        security_level=0,
+        subtelegram_count=3,
+    ):
+        """Build an addressed outbound ESP3 RADIO_ERP1 VLD packet.
+
+        VLD telegrams cannot be represented by the fixed-size ESP2 message
+        classes.  In particular, D2-01 actuators use the ESP3 optional data
+        field for the destination ID.  This helper keeps that information
+        intact and is the send-path counterpart to
+        :meth:`convert_esp3_to_esp2`.
+        """
+        if not isinstance(message, VLDMessage):
+            raise TypeError("message must be a VLDMessage")
+        if packet_factory is None:
+            packet_factory = _native_packet_factory
+        telegram = RadioTelegram(
+            rorg=0xD2,
+            payload=message.data,
+            sender=message.address,
+            status=message.status,
+            direction=TelegramDirection.OUTGOING,
+            destination=destination,
+            subtelegram_count=subtelegram_count,
+            rssi_dbm=rssi_dbm,
+            security_level=security_level,
+        )
+        packet = telegram.to_esp3_packet(packet_factory)
+        packet.rorg = 0xD2
+        packet.packet_type = 1
+        return packet
 
     def convert_esp3_to_esp2(self, packet):
         """Return a prettified ESP2 message, or ``None`` on bad input.

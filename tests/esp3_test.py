@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock
 
 from eltakobus.esp3 import ESP3MessageAdapter
-from eltakobus.message import Regular4BSMessage
+from eltakobus.message import Regular4BSMessage, VLDMessage
 
 
 class PacketDouble:
@@ -58,6 +58,22 @@ class TestESP3MessageAdapter(unittest.TestCase):
         self.assertEqual(packet.rorg, 0xA5)
         self.assertEqual(packet.data, [0xA5, 1, 0, 0, 9, 0xFF, 0xE5, 0xC6, 0x47, 0])
         self.assertEqual(packet.optional, [0, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0])
+
+    def test_vld_conversion_preserves_addressed_destination(self):
+        """D2-01 commands retain the ESP3 destination ID on transmit."""
+        packet = self.adapter.convert_vld_to_esp3(
+            VLDMessage(
+                address=bytes.fromhex("ffc3322b"),
+                status=0,
+                data=bytes.fromhex("01000064"),
+                outgoing=True,
+            ),
+            destination=bytes.fromhex("051c0d4f"),
+        )
+
+        self.assertEqual(packet.rorg, 0xD2)
+        self.assertEqual(packet.data, [0xD2, 1, 0, 0, 100, 0xFF, 0xC3, 0x32, 0x2B, 0])
+        self.assertEqual(packet.optional, [3, 5, 0x1C, 0x0D, 0x4F, 255, 0])
 
     def test_legacy_factory_is_explicit(self):
         """Legacy enocean packet construction remains an application opt-in."""
