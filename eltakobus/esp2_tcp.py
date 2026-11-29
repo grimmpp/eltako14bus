@@ -72,6 +72,7 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         self._recv_size = recv_size
         self.metrics = metrics
         self._stop_flag = threading.Event()
+        self._reconnect_requested = threading.Event()
         self._connected = threading.Event()
         self.is_serial_connected = self._connected
         self._socket = None
@@ -167,6 +168,15 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
                 pass
 
     def reconnect(self):
+        """Restart the worker, or request a restart from its own callback.
+
+        Calling this method from a status or receive callback used to attempt
+        to join the current worker thread.  Such a call now queues the same
+        reconnect operation that :meth:`request_reconnect` exposes explicitly.
+        """
+        if threading.current_thread() is self:
+            self.request_reconnect()
+            return
         if self.is_alive():
             self.stop()
             self.join()
@@ -174,6 +184,18 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
             threading.Thread.__init__(self, daemon=True)
         self._stop_flag.clear()
         self.start()
+
+    def request_reconnect(self) -> bool:
+        """Request a reconnect without waiting for the worker thread.
+
+        This is safe from status and receive callbacks.  The worker performs
+        the actual socket close and reconnect after returning from the callback.
+        ``False`` means the transport is already stopping.
+        """
+        if self._stop_flag.is_set():
+            return False
+        self._reconnect_requested.set()
+        return True
 
     def _connect(self):
         sock = self._socket_factory(socket.AF_INET, socket.SOCK_STREAM)
@@ -234,8 +256,15 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         self._fire_status_change_handler(False)
         while not self._stop_flag.is_set():
             try:
+                if self._reconnect_requested.is_set():
+                    self._reconnect_requested.clear()
+                    self._disconnect()
+                    if not self._auto_reconnect:
+                        break
                 if self._socket is None:
                     self._connect()
+                if self._reconnect_requested.is_set():
+                    continue
                 self._send_pending()
                 try:
                     data = self._socket.recv(self._recv_size)

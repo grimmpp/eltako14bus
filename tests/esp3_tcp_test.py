@@ -21,9 +21,10 @@ class FakeReader:
 
 
 class FakeWriter:
-    def __init__(self, on_write=None):
+    def __init__(self, on_write=None, on_close=None):
         self.sent = bytearray()
         self.on_write = on_write
+        self.on_close = on_close
 
     def write(self, data):
         self.sent.extend(data)
@@ -34,7 +35,8 @@ class FakeWriter:
         return None
 
     def close(self):
-        return None
+        if self.on_close is not None:
+            self.on_close()
 
     async def wait_closed(self):
         return None
@@ -97,6 +99,34 @@ class TestESP3TCPTransport(unittest.TestCase):
 
         response = asyncio.run(scenario())
         self.assertEqual(b"\x08", response.data)
+
+    def test_request_reconnect_wakes_reader_without_joining_it(self):
+        async def scenario():
+            readers = [FakeReader(), FakeReader()]
+            opened = []
+
+            async def open_connection(_host, _port):
+                reader = readers[len(opened)]
+                writer = FakeWriter(on_close=reader.closed.set)
+                opened.append((reader, writer))
+                return reader, writer
+
+            transport = ESP3TCPTransport(
+                "fake", reconnect_delay=0, open_connection_factory=open_connection
+            )
+            try:
+                await transport.start()
+                self.assertTrue(transport.request_reconnect())
+                for _ in range(50):
+                    if len(opened) == 2:
+                        break
+                    await asyncio.sleep(0.01)
+                self.assertEqual(2, len(opened))
+                self.assertTrue(transport.is_connected)
+            finally:
+                await transport.close()
+
+        asyncio.run(scenario())
 
 
 if __name__ == "__main__":

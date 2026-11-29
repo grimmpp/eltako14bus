@@ -104,6 +104,12 @@ The current milestone round is split into disjoint tasks:
     granularity and unsupported rollback. Rejected plans do not perform bus I/O.
 23. CI and release validation now regenerate and structurally validate the SPDX
     SBOM alongside compilation and package checks.
+24. ESP2-over-TCP and ESP3-over-TCP now expose non-blocking
+    `request_reconnect()` methods. The transport worker/reader owns socket
+    teardown and reconnect sequencing, so callbacks cannot self-join or
+    deadlock the transport.
+25. Added deterministic bounded-input robustness tests for ESP2/ESP3 framing,
+    noise recovery, corrupted frames and retained-error limits.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,
@@ -158,9 +164,9 @@ application confirmation and are validated using replay/fake transports first.
 - EEP metadata/reference generation and device-catalog variant validation;
 - static typing, linting and dependency/license policy checks beyond SBOM shape;
 - property/fuzz-style bounded parser tests and documented performance baselines;
-- explicit, safe semantics for requesting TCP reconnect from inside the
-  transport's own status callback; callers should currently request reconnect
-  from an external thread/task.
+- serial transport reconnect requests and higher-level reconnect/report
+  integration remain open; callback-safe requests are complete for both TCP
+  transports.
 - higher-level gateway metrics/report integration and recording/replay CLI
   commands, if this can be done without changing legacy timing;
 - bounded-queue/backpressure policy for long-running streams;

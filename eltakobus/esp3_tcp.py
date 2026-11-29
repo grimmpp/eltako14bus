@@ -60,6 +60,7 @@ class ESP3TCPTransport:
         self._connect_lock = asyncio.Lock()
         self._send_lock = asyncio.Lock()
         self._closed = False
+        self._reconnect_requested = False
         self._terminal_error: BaseException | None = None
         self._terminal = asyncio.Event()
         self._connected = asyncio.Event()
@@ -110,6 +111,17 @@ class ESP3TCPTransport:
         try:
             while not self._closed:
                 try:
+                    if self._reconnect_requested:
+                        self._reconnect_requested = False
+                        await self._disconnect()
+                        if not self.reconnect:
+                            self._terminal_error = ConnectionError(
+                                "ESP3 TCP reconnect requested while reconnect is disabled"
+                            )
+                            self._terminal.set()
+                            break
+                        await asyncio.sleep(self.reconnect_delay)
+                        continue
                     if self._reader is None:
                         await self._connect()
                     assert self._reader is not None
@@ -122,6 +134,8 @@ class ESP3TCPTransport:
                             self.metrics.record_message("received")
                     for error in self.parser.pop_errors():
                         self.log.warning("Ignoring malformed ESP3 frame: %s", error)
+                    if self._reconnect_requested:
+                        continue
                 except asyncio.CancelledError:
                     raise
                 except (OSError, asyncio.TimeoutError, ConnectionError) as exc:
@@ -199,6 +213,22 @@ class ESP3TCPTransport:
             await asyncio.gather(task, return_exceptions=True)
         else:
             await self._disconnect()
+
+    def request_reconnect(self) -> bool:
+        """Request a reconnect without awaiting or joining the reader task.
+
+        The reader loop owns reconnect sequencing.  Closing the current writer
+        wakes a pending read; the loop then performs the normal disconnect and
+        reconnect path.  This method is safe to call from callbacks running on
+        the transport's event loop.
+        """
+        if self._closed:
+            return False
+        self._reconnect_requested = True
+        writer = self._writer
+        if writer is not None:
+            writer.close()
+        return True
 
     async def __aenter__(self) -> "ESP3TCPTransport":
         await self.start()

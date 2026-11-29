@@ -147,7 +147,9 @@ result objects or `EEP.find()` behavior.
 ### M4: resilient transports and operational tooling
 
 - Provide safe external reconnect requests for TCP/serial transports without
-  deadlocking when called from status or receive callbacks.
+  deadlocking when called from status or receive callbacks. ESP2-over-TCP and
+  ESP3-over-TCP now provide this through `request_reconnect()`; serial
+  transport coverage and higher-level reporting remain open.
 - Integrate opt-in metrics into higher-level gateway reports and add recording,
   inspection and replay commands to `eltakotool.py`.
 - Add bounded queues, backpressure policy and clear shutdown diagnostics for

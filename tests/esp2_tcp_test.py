@@ -175,6 +175,31 @@ class TestESP2TCPSerialInterface(unittest.TestCase):
         bus.join(1)
         self.assertFalse(bus.is_alive())
 
+    def test_request_reconnect_is_safe_from_status_callback(self):
+        sockets = []
+        requested = []
+
+        def factory(*args):
+            sock = FakeSocket()
+            sockets.append(sock)
+            return sock
+
+        def status(connected):
+            if connected and not requested:
+                requested.append(bus.request_reconnect())
+
+        bus = ESP2TCPSerialInterface(
+            "gateway", socket_factory=factory, reconnection_timeout=0.01,
+            delay_message=0,
+        )
+        bus.set_status_changed_handler(status)
+        bus.start()
+        self.assertTrue(self._wait_until(lambda: len(sockets) >= 2 and bus.is_active()))
+        self.assertEqual([True], requested)
+        bus.stop()
+        bus.join(1)
+        self.assertFalse(bus.is_alive())
+
     def test_exchange_without_worker_raises_timeout_without_queue_hang(self):
         """TCP exchanges before start() or after stop() fail without queueing."""
         bus = ESP2TCPSerialInterface(

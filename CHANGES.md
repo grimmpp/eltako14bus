@@ -55,6 +55,12 @@ the old mislabeled decoder.
 - CI and release workflows now validate the EEP reference and device catalog;
   catalog validation rejects unknown profiles, malformed address counts,
   incomplete PCT14 mappings and duplicate rows.
+- Added non-blocking `request_reconnect()` controls for ESP2-over-TCP and
+  ESP3-over-TCP. Reconnect requests from transport callbacks no longer join or
+  deadlock the worker/reader task.
+- Added deterministic bounded-input parser robustness tests covering random
+  ESP2/ESP3 stream chunks, retained-error limits, noise recovery and corrupted
+  frames.
 
 #### Tests and compatibility
 
