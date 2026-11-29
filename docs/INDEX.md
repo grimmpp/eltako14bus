@@ -57,6 +57,7 @@ names in `docs/` remain stable while the reading order stays clear.
 | [Hardware test report](HARDWARE_TEST_AQ028YCS.md) | Reproducible AQ028YCS/FAM14 hardware findings. |
 | [Home Assistant compatibility](HOME_ASSISTANT_COMPATIBILITY.md) | Compatibility contract without a runtime dependency. |
 | [Upstream issue triage](UPSTREAM_ISSUE_TRIAGE.md) | Scope decisions for external integration requests. |
+| [Dependencies and SBOM](DEPENDENCIES.md) | Optional dependency rationale, alternatives, licenses and SBOM regeneration. |
 
 ### 5. EEP and device correctness
 

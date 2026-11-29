@@ -14,6 +14,7 @@ from eltakobus.memory_session import (
     MemoryExecutionError,
     MemorySession,
     MemorySessionStatus,
+    MemorySafetyProfile,
     MemoryValidationError,
 )
 from eltakobus.message import EltakoMemoryRequest, EltakoMemoryResponse, EltakoMessage
@@ -62,6 +63,41 @@ class FakeMemoryBus:
 
 class TestMemorySession(unittest.TestCase):
     """Verify safe defaults, validation, confirmation and recovery semantics."""
+
+    def test_safety_profile_rejects_protected_and_unaligned_rows_before_io(self):
+        async def scenario():
+            bus = FakeMemoryBus(rows=tuple(row(value) for value in range(4)))
+            profile = MemorySafetyProfile(protected_rows=frozenset({1}), write_granularity=2)
+            session = MemorySession(bus, 5, safety_profile=profile)
+            protected = None
+            unaligned = None
+            try:
+                await session.plan({1: row(9)})
+            except MemoryValidationError as exc:
+                protected = str(exc)
+            try:
+                await session.plan({3: row(9)})
+            except MemoryValidationError as exc:
+                unaligned = str(exc)
+            return bus, protected, unaligned
+
+        bus, protected, unaligned = asyncio.run(scenario())
+        self.assertIn("protects", protected)
+        self.assertIn("granularity", unaligned)
+        self.assertEqual([], bus.exchanges)
+
+    def test_unsupported_rollback_is_rejected_before_write_io(self):
+        async def scenario():
+            bus = FakeMemoryBus()
+            profile = MemorySafetyProfile(rollback_supported=False, rollback_note="device side effects")
+            session = MemorySession(bus, 5, safety_profile=profile)
+            plan = await session.plan({0: row(9)})
+            with self.assertRaises(MemoryValidationError):
+                await session.execute(plan, allow_write=True, confirmation=plan.confirmation_token)
+            return bus
+
+        bus = asyncio.run(scenario())
+        self.assertEqual([], bus.exchanges)
 
     def test_planning_and_default_execution_never_write(self):
         async def scenario():

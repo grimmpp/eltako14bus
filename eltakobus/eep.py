@@ -3,7 +3,7 @@ from enum import Enum
 
 from eltakobus.util import DefaultEnum
 from .error import NotImplementedError, WrongOrgError
-from .message import RPSMessage, Regular1BSMessage, Regular4BSMessage
+from .message import RPSMessage, Regular1BSMessage, Regular4BSMessage, VLDMessage
 import re
 
 
@@ -2831,6 +2831,120 @@ def _vld_message_data(msg, minimum):
 
 def _linear_or_none(raw, maximum, minimum, physical_max):
     return None if raw > maximum else minimum + (raw / float(maximum)) * (physical_max - minimum)
+
+
+class D2_01_0E(EEP):
+    """Electronic switch with power and energy measurement.
+
+    D2-01 telegrams are command-oriented VLD messages.  The command id is
+    stored in bits 4..7 of the first byte; the remaining fields are defined
+    independently for each command.  This implementation covers the
+    commands needed by single-channel smart plugs (including the NodOn
+    Micro Smart Plug): output, status and measurement query/response.
+    """
+    metadata = EEPMetadata("", "Electronic switch with energy measurement",
+        "D2-01 VLD actuator commands and responses for a metering switch.", 0xD2, (
+        EEPFieldMetadata("command", "D2-01 command identifier.", data_type="enum",
+                         values={1: "set output", 3: "status query", 4: "status response",
+                                 6: "measurement query", 7: "measurement response"}),
+        EEPFieldMetadata("channel", "I/O channel.", data_type="integer", value_range=(0, 31)),
+        EEPFieldMetadata("output_value", "Output value (0=off, 1..100=on/percent).",
+                         data_type="integer", value_range=(0, 127)),
+        EEPFieldMetadata("dim_value", "Dimming action.", data_type="integer", value_range=(0, 7)),
+        EEPFieldMetadata("local_control", "Whether local control is enabled.", data_type="boolean"),
+        EEPFieldMetadata("measurement_unit", "Measurement unit.", data_type="enum",
+                         values={0: "Ws", 1: "Wh", 2: "kWh", 3: "W", 4: "kW"}),
+        EEPFieldMetadata("measurement_value", "Unsigned measurement value.", data_type="integer",
+                         value_range=(0, 0xFFFFFFFF)),
+    ))
+
+    SET_OUTPUT = 0x01
+    STATUS_QUERY = 0x03
+    STATUS_RESPONSE = 0x04
+    MEASUREMENT_QUERY = 0x06
+    MEASUREMENT_RESPONSE = 0x07
+
+    @staticmethod
+    def _command(data):
+        return _vld_bits(data, 4, 4)
+
+    @classmethod
+    def decode_message(cls, msg):
+        data = _vld_message_data(msg, 2)
+        command = cls._command(data)
+        values = {"command": command, "raw_data": data}
+        if command == cls.SET_OUTPUT:
+            data = _vld_message_data(msg, 3)
+            values.update(dim_value=_vld_bits(data, 8, 3),
+                          channel=_vld_bits(data, 11, 5),
+                          output_value=_vld_bits(data, 17, 7))
+        elif command == cls.STATUS_QUERY:
+            values["channel"] = _vld_bits(data, 11, 5)
+        elif command == cls.STATUS_RESPONSE:
+            data = _vld_message_data(msg, 3)
+            values.update(power_failure=bool(_vld_bits(data, 0, 1)),
+                          power_failure_detected=bool(_vld_bits(data, 1, 1)),
+                          over_current=bool(_vld_bits(data, 8, 1)),
+                          error_level=_vld_bits(data, 9, 2),
+                          channel=_vld_bits(data, 11, 5),
+                          local_control=bool(_vld_bits(data, 16, 1)),
+                          output_value=_vld_bits(data, 17, 7))
+        elif command == cls.MEASUREMENT_QUERY:
+            values.update(power_query=bool(_vld_bits(data, 10, 1)),
+                          channel=_vld_bits(data, 11, 5))
+        elif command == cls.MEASUREMENT_RESPONSE:
+            data = _vld_message_data(msg, 6)
+            values.update(measurement_unit=_vld_bits(data, 8, 3),
+                          channel=_vld_bits(data, 11, 5),
+                          measurement_value=_vld_bits(data, 16, 32))
+        else:
+            raise NotImplementedError("D2-01-0E command 0x%X is not implemented" % command)
+        return cls(**values)
+
+    @staticmethod
+    def _put(data, offset, size, value):
+        if not 0 <= value < (1 << size):
+            raise ValueError("D2-01-0E value does not fit its wire field")
+        for bit in range(size):
+            absolute = offset + bit
+            if value & (1 << (size - bit - 1)):
+                data[absolute // 8] |= 1 << (7 - absolute % 8)
+
+    def encode_message(self, address):
+        command = self.command
+        sizes = {self.SET_OUTPUT: 3, self.STATUS_QUERY: 2, self.MEASUREMENT_QUERY: 2}
+        if command not in sizes:
+            raise ValueError("D2-01-0E command %s is not encodable" % command)
+        data = bytearray(sizes[command])
+        self._put(data, 4, 4, command)
+        if command == self.SET_OUTPUT:
+            self._put(data, 8, 3, self.dim_value)
+            self._put(data, 11, 5, self.channel)
+            self._put(data, 17, 7, self.output_value)
+        elif command == self.STATUS_QUERY:
+            self._put(data, 11, 5, self.channel)
+        else:
+            self._put(data, 10, 1, int(bool(self.power_query)))
+            self._put(data, 11, 5, self.channel)
+        return VLDMessage(address, 0, data, True)
+
+    def __init__(self, command=SET_OUTPUT, channel=0, output_value=0, dim_value=0,
+                 local_control=False, measurement_unit=0, measurement_value=0,
+                 switch=None, **values):
+        self.command = command
+        self.channel = channel
+        self.output_value = int(bool(switch)) * 100 if switch is not None else output_value
+        self.dim_value = dim_value
+        self.local_control = local_control
+        self.measurement_unit = measurement_unit
+        self.measurement_value = measurement_value
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    @property
+    def switch(self):
+        """Convenient boolean view of the output value for switch actuators."""
+        return self.output_value != 0
 
 
 class D2_06_01(EEP):

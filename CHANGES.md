@@ -9,6 +9,52 @@ ESP2 message classes and their established constructors remain available; the
 D2 correction below requires the documented migration for callers that used
 the old mislabeled decoder.
 
+### Release contents
+
+#### Added
+
+- Added the VLD profile `D2-01-0E` for metering smart plugs and electronic
+  switches. The implementation decodes and encodes actuator output commands,
+  status queries/responses, and power/energy measurement queries/responses;
+  raw command fields remain available for applications that need the complete
+  telegram.
+- Added an opt-in `UTEAuthorizationPolicy` with sender, manufacturer, EEP and
+  channel allow-lists, installation scope, bounded replay protection and
+  immutable JSON-serializable audit records. The policy is fail-closed and does
+  not enroll devices or perform bus I/O.
+- Added versioned, atomic UTE audit persistence and an offline authorization
+  example that requires no hardware or optional dependency.
+- Added `MemorySafetyProfile` for protected memory rows, write-granularity
+  constraints and devices that do not support rollback. Rejected plans and
+  unsupported rollback requests fail before bus I/O.
+- Added a standard-library SPDX 2.3 SBOM generator and checked-in dependency
+  inventory covering optional transports, discovery, CLI and development
+  packages.
+
+#### Changed
+
+- Exported UTE authorization and memory safety APIs from their explicit modules
+  and the package root without changing existing session constructors or
+  transport contracts.
+- Extended the documentation index, roadmap, roadmap status, refactoring
+  checkpoint, UTE session guide, memory-session guide and EEP reference with
+  the new safety, authorization, dependency and D2 profile boundaries.
+- CI and release workflows now regenerate and structurally validate the SPDX
+  SBOM alongside compilation and package checks.
+
+#### Tests and compatibility
+
+- Added focused regression coverage for D2-01-0E command bit layouts, status
+  decoding, measurement decoding and EEP registry lookup.
+- Added UTE authorization tests for allow-lists, replay rejection,
+  fail-closed behavior, authorizer failures, package exports and audit
+  persistence.
+- Added memory-session tests proving protected rows, unaligned writes and
+  unsupported rollback are rejected without exchanges on the bus.
+- Existing ESP2/ESP3, UTE, EEP, memory-session and device-registry APIs remain
+  backward compatible; secure radio authentication and automatic teach-in
+  enrollment remain outside this library-level release.
+
 ### Fixed
 
 - Corrected the former `D2-00-01` decoder, which actually implemented the
@@ -20,6 +66,16 @@ the old mislabeled decoder.
 
 ### Documentation and tests
 
+- Added device-specific `MemorySafetyProfile` constraints for protected rows,
+  write granularity and explicitly unsupported rollback, all rejected before
+  destructive I/O. Added versioned atomic persistence for UTE authorization
+  audit trails.
+- Added CI and release SBOM generation with SPDX 2.3 structural validation.
+- Added an opt-in UTE authorization policy with fail-closed sender,
+  manufacturer, EEP and channel checks, installation scope, bounded replay
+  protection and immutable JSON-serializable audit records. Existing UTE
+  session and registry APIs remain compatible; authorization does not enroll
+  devices or perform bus I/O.
 - Added passive LAN gateway discovery for the `SmartConn`, `EUL` and
   `Virtual-Network-Gateway-Adapter` mDNS services. The optional `discovery`
   extra uses `zeroconf`; imports remain dependency-free until discovery starts.

@@ -75,6 +75,27 @@ session = MemorySession(bus, 5, validator=validate)
 plan = await session.plan(changes)
 ```
 
+For a known device, use `MemorySafetyProfile` for constraints that must be
+enforced before any write-related exchange:
+
+```python
+from eltakobus.memory_session import MemorySafetyProfile
+
+profile = MemorySafetyProfile(
+    protected_rows=frozenset({0x5D}),
+    write_granularity=2,
+    rollback_supported=False,
+    rollback_note="device has side effects on configuration writes",
+)
+session = MemorySession(bus, 5, safety_profile=profile)
+```
+
+Protected rows and unaligned rows are rejected while planning. If rollback is
+not supported, confirmed execution with the default `rollback=True` is
+rejected before reading the current image for the write operation. Passing
+`rollback=False` is an explicit application decision for such devices; the
+existing confirmation, stale-plan and read-back checks remain mandatory.
+
 The validator may be synchronous or asynchronous. Returning exactly `False`
 rejects a row with `MemoryValidationError`; it may also raise a more specific
 application exception.

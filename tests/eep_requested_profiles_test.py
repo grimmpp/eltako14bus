@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from eltakobus.eep import (
     A5_13_02, A5_13_04, A5_14_01, A5_14_03, A5_14_05,
     A5_14_07, A5_14_08, D2_00_01, D2_00_01_LegacyWindowHandle,
+    D2_01_0E,
     D2_06_01, D2_14_40, D2_14_41, EEP,
 )
 from eltakobus.error import NotImplementedError as EEPNotImplementedError
@@ -91,6 +92,37 @@ class TestRequestedD2Profiles(unittest.TestCase):
         self.assertEqual(50.0, decoded.humidity)
         self.assertEqual(1234.0, decoded.illumination)
         self.assertEqual(100, decoded.battery_state)
+
+    def test_d2010e_set_output_round_trip(self):
+        """D2-01-0E encodes the single-channel switch command MSB-first."""
+        command = D2_01_0E(command=D2_01_0E.SET_OUTPUT, channel=0,
+                            dim_value=0, output_value=100)
+        encoded = command.encode_message(bytes(4))
+        self.assertEqual(bytes((0x01, 0x00, 0x64)), encoded.data)
+        decoded = D2_01_0E.decode_message(encoded)
+        self.assertEqual((1, 0, 100),
+                         (decoded.command, decoded.channel, decoded.output_value))
+
+    def test_d2010e_decodes_status_and_measurement(self):
+        """Status and measurement responses expose actuator state and meters."""
+        status = bytearray(3)
+        D2_01_0E._put(status, 4, 4, 4)
+        D2_01_0E._put(status, 9, 2, 1)
+        D2_01_0E._put(status, 11, 5, 0)
+        D2_01_0E._put(status, 16, 1, 1)
+        D2_01_0E._put(status, 17, 7, 100)
+        decoded = D2_01_0E.decode_message(VLDMessage(bytes(4), 0, status))
+        self.assertEqual((1, True, 100),
+                         (decoded.error_level, decoded.local_control, decoded.output_value))
+
+        measurement = bytearray(6)
+        D2_01_0E._put(measurement, 4, 4, 7)
+        D2_01_0E._put(measurement, 8, 3, 3)
+        D2_01_0E._put(measurement, 11, 5, 0)
+        D2_01_0E._put(measurement, 16, 32, 123456)
+        decoded = D2_01_0E.decode_message(VLDMessage(bytes(4), 0, measurement))
+        self.assertEqual((3, 123456),
+                         (decoded.measurement_unit, decoded.measurement_value))
 
     def test_d20601_reports_unsupported_message_type(self):
         """Only the migrated sensor-values variant is claimed as implemented."""
@@ -194,7 +226,7 @@ class TestRequestedD2Profiles(unittest.TestCase):
         """All requested identifiers remain available through the legacy API."""
         for eep in ('A5-13-02', 'A5-13-04', 'A5-14-01', 'A5-14-03',
                     'A5-14-05', 'A5-14-07', 'A5-14-08', 'D2-00-01', 'D2-06-01',
-                    'D2-14-40', 'D2-14-41'):
+                    'D2-14-40', 'D2-14-41', 'D2-01-0E'):
             with self.subTest(eep=eep):
                 self.assertEqual(eep, EEP.find(eep).get_metadata().eep)
 

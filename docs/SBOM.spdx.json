@@ -1,0 +1,297 @@
+{
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "creationInfo": {
+    "created": "2026-08-25T08:27:38Z",
+    "creators": [
+      "Tool: tools/generate_sbom.py"
+    ]
+  },
+  "dataLicense": "CC0-1.0",
+  "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.0rc1",
+  "name": "eltako14bus dependency SBOM",
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-Package-eltako14bus",
+      "downloadLocation": "https://github.com/grimmpp/eltako14bus",
+      "licenseConcluded": "LGPL-3.0-or-later",
+      "licenseDeclared": "LGPL-3.0-or-later",
+      "name": "eltako14bus",
+      "versionInfo": "2.0.0rc1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-aiocoap",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/aiocoap",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "aiocoap",
+      "versionInfo": "aiocoap >= 0.4.17, < 1"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-build",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/build",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "build",
+      "versionInfo": "build"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-pyserial",
+      "comment": "declared via setup.py extra development; installed=True",
+      "downloadLocation": "https://github.com/pyserial/pyserial",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyserial@3.5",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "BSD",
+      "licenseDeclared": "BSD",
+      "name": "pyserial",
+      "versionInfo": "3.5"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-pyserial-asyncio",
+      "comment": "declared via setup.py extra development; installed=True",
+      "downloadLocation": "https://github.com/pyserial/pyserial-asyncio",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyserial-asyncio@0.6",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "BSD",
+      "licenseDeclared": "BSD",
+      "name": "pyserial-asyncio",
+      "versionInfo": "0.6"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-pytest",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pytest",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "pytest",
+      "versionInfo": "pytest"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-pyxdg",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyxdg",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "pyxdg",
+      "versionInfo": "pyxdg"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-pyyaml",
+      "comment": "declared via setup.py extra eltakotool; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyyaml",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "pyyaml",
+      "versionInfo": "pyyaml"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-PyYAML",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/pyyaml",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "PyYAML",
+      "versionInfo": "PyYAML"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-setuptools",
+      "comment": "declared via setup.py extra build-system; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/setuptools",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "setuptools",
+      "versionInfo": "setuptools>=61"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-twine",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/twine",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "twine",
+      "versionInfo": "twine"
+    },
+    {
+      "SPDXID": "SPDXRef-Package-zeroconf",
+      "comment": "declared via setup.py extra development; installed=False",
+      "downloadLocation": "NOASSERTION",
+      "externalRefs": [
+        {
+          "referenceCategory": "PACKAGE-MANAGER",
+          "referenceLocator": "pkg:pypi/zeroconf",
+          "referenceType": "purl"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION (not installed)",
+      "licenseDeclared": "NOASSERTION (not installed)",
+      "name": "zeroconf",
+      "versionInfo": "zeroconf"
+    }
+  ],
+  "relationships": [
+    {
+      "comment": "optional extra [serial], constraint pyserial-asyncio",
+      "relatedSpdxElement": "SPDXRef-Package-pyserial-asyncio",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [serial], constraint pyserial >= 3.4",
+      "relatedSpdxElement": "SPDXRef-Package-pyserial",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [coap], constraint aiocoap >= 0.4.17, < 1",
+      "relatedSpdxElement": "SPDXRef-Package-aiocoap",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [discovery], constraint zeroconf",
+      "relatedSpdxElement": "SPDXRef-Package-zeroconf",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [eltakotool], constraint pyyaml",
+      "relatedSpdxElement": "SPDXRef-Package-pyyaml",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [eltakotool], constraint pyxdg",
+      "relatedSpdxElement": "SPDXRef-Package-pyxdg",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint pyserial >= 3.4",
+      "relatedSpdxElement": "SPDXRef-Package-pyserial",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint pyserial-asyncio",
+      "relatedSpdxElement": "SPDXRef-Package-pyserial-asyncio",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint aiocoap >= 0.4.17, < 1",
+      "relatedSpdxElement": "SPDXRef-Package-aiocoap",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint PyYAML",
+      "relatedSpdxElement": "SPDXRef-Package-PyYAML",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint pyxdg",
+      "relatedSpdxElement": "SPDXRef-Package-pyxdg",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint zeroconf",
+      "relatedSpdxElement": "SPDXRef-Package-zeroconf",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint pytest",
+      "relatedSpdxElement": "SPDXRef-Package-pytest",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint build",
+      "relatedSpdxElement": "SPDXRef-Package-build",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [development], constraint twine",
+      "relatedSpdxElement": "SPDXRef-Package-twine",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    },
+    {
+      "comment": "optional extra [build-system], constraint setuptools>=61",
+      "relatedSpdxElement": "SPDXRef-Package-setuptools",
+      "relationshipType": "DEPENDS_ON",
+      "spdxElementId": "SPDXRef-Package-eltako14bus"
+    }
+  ],
+  "spdxVersion": "SPDX-2.3"
+}

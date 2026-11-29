@@ -45,6 +45,28 @@ class MemoryExecutionError(MemorySessionError):
         self.result = result
 
 
+@dataclass(frozen=True, slots=True)
+class MemorySafetyProfile:
+    """Device-specific constraints for safe memory writes."""
+
+    protected_rows: frozenset[int] = frozenset()
+    write_granularity: int = 1
+    rollback_supported: bool = True
+    rollback_note: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        if any(isinstance(row, bool) or not isinstance(row, int) or row < 0 or row > 0xFF for row in self.protected_rows):
+            raise ValueError("protected_rows must contain memory row numbers 0..255")
+        if isinstance(self.write_granularity, bool) or not isinstance(self.write_granularity, int):
+            raise TypeError("write_granularity must be an integer")
+        if not 1 <= self.write_granularity <= 0x100:
+            raise ValueError("write_granularity must be between 1 and 256")
+        if not isinstance(self.rollback_supported, bool):
+            raise TypeError("rollback_supported must be a boolean")
+        if self.rollback_note is not None and not isinstance(self.rollback_note, str):
+            raise TypeError("rollback_note must be a string or None")
+
+
 class MemorySessionStatus(str, Enum):
     """Terminal state of one memory session operation."""
 
@@ -157,6 +179,7 @@ class MemorySession:
         *,
         known_memory_size: Optional[int] = None,
         validator: Optional[MemoryValidator] = None,
+        safety_profile: Optional[MemorySafetyProfile] = None,
     ) -> None:
         if not callable(getattr(bus, "read_mem", None)):
             raise TypeError("bus must provide async read_mem(address, ...)")
@@ -171,8 +194,11 @@ class MemorySession:
             self.known_memory_size = None
         if validator is not None and not callable(validator):
             raise TypeError("validator must be callable")
+        if safety_profile is not None and not isinstance(safety_profile, MemorySafetyProfile):
+            raise TypeError("safety_profile must be a MemorySafetyProfile")
         self.bus = bus
         self.validator = validator
+        self.safety_profile = safety_profile
         self._operation_lock = asyncio.Lock()
 
     async def read(self) -> MemorySnapshot:
@@ -220,6 +246,14 @@ class MemorySession:
                 )
             after = _normalize_row(requested)
             before = snapshot.rows[row]
+            if self.safety_profile is not None:
+                if row in self.safety_profile.protected_rows:
+                    raise MemoryValidationError("safety profile protects memory row %d" % row)
+                if row % self.safety_profile.write_granularity:
+                    raise MemoryValidationError(
+                        "memory row %d violates write granularity %d"
+                        % (row, self.safety_profile.write_granularity)
+                    )
             if self.validator is not None:
                 validation = self.validator(row, before, after)
                 if inspect.isawaitable(validation):
@@ -267,6 +301,10 @@ class MemorySession:
         if confirmation != plan.confirmation_token:
             raise MemoryConfirmationError(
                 "write requires the confirmation token from the exact plan"
+            )
+        if rollback and self.safety_profile is not None and not self.safety_profile.rollback_supported:
+            raise MemoryValidationError(
+                "rollback is not supported by this device safety profile"
             )
 
         async with self._operation_lock:
@@ -439,6 +477,7 @@ __all__ = [
     "MemorySessionError",
     "MemorySessionResult",
     "MemorySessionStatus",
+    "MemorySafetyProfile",
     "MemorySnapshot",
     "MemoryValidationError",
 ]

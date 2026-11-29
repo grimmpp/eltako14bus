@@ -127,6 +127,10 @@ Acceptance requires a no-I/O validation test for every rejected plan, replay
 coverage for successful and failed writes, and preservation of the existing
 `MemoryPlan`/session constructors.
 
+The generic `MemorySafetyProfile` slice is implemented. Device-specific
+profiles still require independently verified manufacturer/firmware evidence;
+the library does not infer protected rows from a product name.
+
 ### M3: official EEP conformance and catalog quality
 
 - Add independently sourced vectors for supported profiles, including minimum,

@@ -38,6 +38,11 @@ jobs:
       - name: Compile sources
         run: python -m compileall -q eltakobus tests eltakotool.py
 
+      - name: Generate and validate SBOM
+        run: |
+          python tools/generate_sbom.py
+          python -c "import json; d=json.load(open('docs/SBOM.spdx.json')); assert d['spdxVersion'] == 'SPDX-2.3'"
+
       - name: Build package
         run: python -m build
 

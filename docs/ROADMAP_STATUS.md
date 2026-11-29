@@ -93,6 +93,17 @@ The current milestone round is split into disjoint tasks:
 19. Updated the README as the concise project landing page with links to the
     documentation index, current capabilities, safety boundaries, testing and
     release procedures.
+20. Added an opt-in UTE authorization policy with sender/manufacturer/EEP/channel
+    allow-lists, installation scope, bounded duplicate-request replay protection
+    and immutable JSON-serializable audit records. It composes with the existing
+    session policy callback and performs no enrollment or bus I/O.
+21. Added an offline UTE authorization example and a standard-library SBOM
+    generator plus checked-in SPDX 2.3 dependency inventory and license guide.
+22. Extended UTE authorization with versioned atomic audit persistence and
+    added `MemorySafetyProfile` constraints for protected rows, write
+    granularity and unsupported rollback. Rejected plans do not perform bus I/O.
+23. CI and release validation now regenerate and structurally validate the SPDX
+    SBOM alongside compilation and package checks.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,
@@ -141,11 +152,11 @@ application confirmation and are validated using replay/fake transports first.
 ## Open after the latest iteration
 
 - secure teach-in authorization, replay protection and audit semantics;
-- actuator-specific memory-write rollback semantics;
+- actuator-specific memory-write rollback semantics and catalog profiles;
 - independently reviewed D2-00-01 and other official vector expansion with
   recorded source revisions;
 - EEP metadata/reference generation and device-catalog variant validation;
-- multi-version CI, static typing, linting and dependency/license checks;
+- static typing, linting and dependency/license policy checks beyond SBOM shape;
 - property/fuzz-style bounded parser tests and documented performance baselines;
 - explicit, safe semantics for requesting TCP reconnect from inside the
   transport's own status callback; callers should currently request reconnect
@@ -158,11 +169,13 @@ application confirmation and are validated using replay/fake transports first.
 
 ## Next iteration recommendation
 
-Start with M1 secure teach-in authorization. It has the highest safety impact
-and can be implemented without changing the existing parser or transport
-interfaces. M2 memory safety should follow after the policy/audit boundary is
-reviewed. M3 through M5 can then expand coverage and operational quality with
-lower risk to the protocol core.
+The first M1 authorization slice is implemented and focused-tested. The next
+M1 review should add an application-specific authorization integration and,
+where required by a deployment, cryptographic or gateway-backed proof of
+sender; this library deliberately does not claim radio authentication. M2
+memory safety should follow after that policy/audit boundary is reviewed. M3
+through M5 can then expand coverage and operational quality with lower risk to
+the protocol core.
 
 Each next iteration must record: scope, compatibility assumptions, focused
 tests, review findings, full validation result and the corresponding

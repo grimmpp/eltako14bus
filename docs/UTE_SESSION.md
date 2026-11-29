@@ -77,6 +77,49 @@ result = await session.process_once(
 )
 ```
 
+## Authorize with replay protection and audit
+
+The optional `UTEAuthorizationPolicy` can be passed directly as the session
+policy. It checks sender, manufacturer, EEP and channel allow-lists, binds
+decisions to an installation scope, and rejects duplicate requests during a
+bounded replay window:
+
+```python
+from eltakobus.ute_authorization import UTEAuthorizationPolicy
+
+policy = UTEAuthorizationPolicy(
+    allowed_senders=[bytes.fromhex("0582f709")],
+    allowed_eeps=["D2-01-0E"],
+    installation_scope="house-1",
+    authorizer=lambda request, scope: UTEResponseCode.TEACH_IN_ACCEPTED,
+)
+result = await session.process_once(policy=policy, timeout=30)
+audit_records = policy.audit_dicts()
+```
+
+The policy is fail-closed: no authorizer means no acceptance, an unknown EEP
+gets `EEP_NOT_SUPPORTED`, and a repeated request gets `NOT_ACCEPTED` without
+calling the application authorizer again. Audit records contain only protocol
+identity, the decision and reason; they are not authorization credentials.
+The policy does not enroll a device or persist anything.
+
+An audit trail can be persisted explicitly after the application has decided
+how it should be retained:
+
+```python
+policy.save_audit("ute-audit.json")
+```
+
+The file uses a versioned JSON envelope and atomic replacement. Audit
+persistence is separate from learned-device enrollment.
+
+An offline runnable version is available as
+[`examples/ute_authorization.py`](../examples/ute_authorization.py):
+
+```sh
+python3 -m examples.ute_authorization
+```
+
 There is no default policy. Returning `None`, raising an exception, cancelling
 the task or exceeding `decision_timeout` sends no response. This fail-closed
 behavior prevents an incoming radio telegram from enrolling a device by
@@ -167,7 +210,9 @@ versioned and invalid or unknown schemas fail closed.
 - It does not verify that an announced EEP exists in the local catalog.
 - Success response codes are checked against explicit teach-in and deletion
   requests. A `NOT_SPECIFIC` request may validly receive either success code.
-- Secure teach-in and encrypted radio telegrams are outside this slice.
+- Encrypted radio telegrams and cryptographic secure teach-in are outside this
+  slice; the authorization policy provides application-level allow-lists and
+  bounded replay protection, not radio authentication.
 - A shared physical receive stream still needs the roadmap's typed ESP3
   dispatcher; the session only defines its narrow transport boundary.
 

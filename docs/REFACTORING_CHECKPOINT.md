@@ -77,3 +77,18 @@ regression tests. Moving modules without shims is a compatibility break.
 The checkpoint is covered by `tests/refactoring_checkpoint_test.py`, the
 minimal-install import boundary test, and the focused memory, schema and
 diagnostic test suites. These checks contain no hardware access.
+
+## UTE authorization checkpoint (2026-08-25)
+
+The first M1 slice is additive and dependency-free. `ute_authorization` owns
+allow-list validation, bounded replay state and audit serialization; the UTE
+parser, session transport contract and learned-device registry remain separate.
+The policy is exported from both its explicit module and the package root, and
+existing `UTETeachInSession` constructors and `process_once` calls are
+unchanged. It performs no enrollment or bus I/O.
+
+Focused validation covers accepted, rejected, unknown-EEP, duplicate,
+authorizer-failure and package-export paths. Cryptographic sender
+authentication, persistence of audit records and deployment-specific
+authorization remain application responsibilities and are intentionally not
+claimed by this checkpoint.
