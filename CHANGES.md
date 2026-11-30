@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.2 — 2026-11-30
+
+- Added native thread-compatible `ESP3SerialInterface` and `ESP3TCPInterface` transports.
+- Preserved fragmented-frame parsing, reconnect behavior, response handling and ESP2 callback compatibility.
+- Preserved ESP3 RSSI when converting native radio telegrams to legacy ESP2 messages.
+- Added native transport coverage for external integrations without an external ESP3 adapter.
+
 ## 2.0.1 — 2026-11-30
 
 This patch release stabilizes the external EEP/profile contract introduced

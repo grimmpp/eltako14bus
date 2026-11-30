@@ -224,8 +224,11 @@ class ESP3MessageAdapter:
             if raw_rorg is None:
                 return self._convert_response(packet)
             rorg = int(raw_rorg)
-            data = list(packet.data)
-            optional = list(packet.optional or [])
+            if isinstance(packet, RadioTelegram):
+                data = [rorg] + list(packet.payload) + list(packet.sender) + [packet.status]
+            else:
+                data = list(packet.data)
+            optional = list(getattr(packet, "optional", getattr(packet, "raw_optional_data", b"")) or [])
             if rorg == 0xF6:
                 org = 0x05
             elif rorg == 0xD5:
@@ -236,13 +239,15 @@ class ESP3MessageAdapter:
                 if len(data) < 6:
                     raise ValueError("ESP3 VLD radio packet has too few data bytes")
                 sub_telegram = optional[0] if optional else 0
-                return VLDMessage(
+                message = VLDMessage(
                     address=bytes(data[-5:-1]),
                     status=data[-1],
                     data=bytes(data[1:-5]),
                     outgoing=sub_telegram == 3,
                     optional_data=bytes(optional) if len(optional) == 7 else b"",
                 )
+                self._attach_rssi(message, optional)
+                return message
             else:
                 return self._convert_response(packet)
 
@@ -256,16 +261,24 @@ class ESP3MessageAdapter:
                 body = bytes([h_seq, org] + data[1:2] + [0, 0, 0] + data[2:])
             if len(body) != 11:
                 raise ValueError("converted ESP2 body has invalid length")
-            return prettify(ESP2Message(body))
+            message = prettify(ESP2Message(body))
+            self._attach_rssi(message, optional)
+            return message
         except (TypeError, ValueError, IndexError, AttributeError) as exc:
             self.log.warning("Ignoring ESP3-to-ESP2 conversion error: %s", exc)
             return None
 
+    @staticmethod
+    def _attach_rssi(message, optional):
+        """Preserve ESP3 RSSI on the legacy message object when available."""
+        if len(optional) == 7 and 0 < optional[5] <= 0xFF:
+            message.dBm = -int(optional[5])
+
     def _convert_response(self, packet):
         """Convert known successful common-command responses."""
         try:
-            response = int(packet.response)
-            response_data = list(packet.response_data)
+            response = int(getattr(packet, "response", getattr(packet, "return_code")))
+            response_data = list(getattr(packet, "response_data", getattr(packet, "data", b"")))
             if response != 0:
                 self.log.warning(
                     "Ignoring ESP3 response with return code %s", response

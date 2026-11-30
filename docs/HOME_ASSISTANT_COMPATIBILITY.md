@@ -31,13 +31,12 @@ RADIO_ERP1 payload and optional data, including the ESP3 destination.
 ## Remaining integration work
 
 The current home-assistant-eltako main branch is not yet using this path.
-Its manifest still pins eltako14bus==0.0.73 and esp2_gateway_adapter==0.2.15;
-its MGW-LAN gateway still sends through TCP2SerialCommunicator with ESP2
+The integration migration now pins the native `eltako14bus` ESP3 transport;
+its MGW-LAN gateway sends through `ESP3TCPInterface` with native ESP2
 translation enabled.
 
-Therefore this library release is API-compatible for the existing ESP2
-integration code, but it is not a drop-in fix for MGW-LAN until the integration
-switches its send path to ESP3TCPTransport/ESP3Dispatcher or a small
+Therefore the library keeps the existing ESP2 API while the integration uses
+the thread-compatible native ESP3 interface for USB and LAN gateways.
 compatibility wrapper around ESP3MessageAdapter.
 
 The blocking EEP.xml warning and the Home Assistant unit error for Messages

@@ -28,6 +28,10 @@ from .transport_metrics import *
 from .bus import *
 from .esp2_tcp import *
 from .esp3 import *
+try:
+    from .esp3_serial import *
+except ImportError:  # pragma: no cover - serial dependency is loaded lazily
+    pass
 # Keep transport/tool extras optional: passive gateway scanning and message parsing should also
 # work in a minimal installation without aiocoap or PyYAML.
 try:

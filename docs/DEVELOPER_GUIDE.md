@@ -178,11 +178,11 @@ The same measurement is available in Python as
 list of result dictionaries. Delay requirements depend on the gateway,
 adapter, bus traffic, and connected devices.
 
-### Connecting through an ESP2 gateway adapter
+### Connecting through an ESP2-over-TCP gateway
 
 The library provides `ESP2TCPSerialInterface` for gateways that expose the
-ESP2 stream over TCP, as used by the
-[esp2_gateway_adapter project](https://github.com/grimmpp/esp2_gateway_adapter):
+ESP2 stream over TCP. ESP3 gateways use the native `ESP3TCPInterface` below;
+no external gateway adapter is required.
 
 ```python
 import asyncio
