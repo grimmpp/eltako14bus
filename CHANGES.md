@@ -2,7 +2,10 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-## Unreleased
+## 2.0.1 — 2026-11-30
+
+This patch release stabilizes the external EEP/profile contract introduced
+after the initial 2.0.0 release.
 
 - Added the public EEP/profile contract: deterministic canonical registry,
   machine-readable defaults and capabilities, explicit D2-01 command/channel

@@ -6,7 +6,7 @@ This project uses a version format compatible with Semantic Versioning:
 MAJOR.MINOR.PATCH
 ```
 
-The stable 2.0.0 release introduces opt-in protocol abstractions while
+The stable 2.x releases introduce opt-in protocol abstractions while
 retaining the legacy ESP2 APIs. The D2 profile correction is the documented
 exception and has an explicit migration alias.
 
@@ -94,8 +94,8 @@ Release:
 3. Create and push an annotated tag matching the package version, for example:
 
    ```sh
-   git tag -a v2.0.0 -m "Release v2.0.0"
-   git push origin v2.0.0
+   git tag -a v2.0.1 -m "Release v2.0.1"
+   git push origin v2.0.1
    ```
 
 4. Create a GitHub Release for that tag and paste the corresponding

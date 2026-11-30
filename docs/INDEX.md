@@ -32,6 +32,7 @@ names in `docs/` remain stable while the reading order stays clear.
 | [Secure teach-in](SECURE_TEACH_IN.md) | Gateway/cryptographic proof boundary for UTE. |
 | [API policy](API_POLICY.md) | Public surface, compatibility and deprecation rules. |
 | [2.0.0 readiness](RELEASE_READINESS_2.0.0.md) | Stable-release gates and promotion procedure. |
+| [2.0.1 readiness](RELEASE_READINESS_2.0.1.md) | Patch-release evidence for the public EEP/profile contract. |
 
 ### 3. Protocol and architecture
 

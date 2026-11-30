@@ -28,7 +28,7 @@ passed`. The current suite reports `357 passed, 2 skipped, 353 subtests
 passed`, including deterministic message-classification coverage, native ESP3
 compatibility and package metadata checks. Compilation, EEP/catalog validation,
 the isolated wheel/source build and `twine check` pass locally. The stable
-package version is `2.0.0`; real-gateway acceptance remains an operational
+package version is `2.0.1`; real-gateway acceptance remains an operational
 follow-up.
 
 ## Latest completed iteration

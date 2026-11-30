@@ -1,13 +1,13 @@
 {
   "SPDXID": "SPDXRef-DOCUMENT",
   "creationInfo": {
-    "created": "2026-11-29T23:39:57Z",
+    "created": "2026-11-30T12:16:56Z",
     "creators": [
       "Tool: tools/generate_sbom.py"
     ]
   },
   "dataLicense": "CC0-1.0",
-  "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.0",
+  "documentNamespace": "https://github.com/grimmpp/eltako14bus/sbom/2.0.1",
   "name": "eltako14bus dependency SBOM",
   "packages": [
     {
@@ -16,7 +16,7 @@
       "licenseConcluded": "LGPL-3.0-or-later",
       "licenseDeclared": "LGPL-3.0-or-later",
       "name": "eltako14bus",
-      "versionInfo": "2.0.0"
+      "versionInfo": "2.0.1"
     },
     {
       "SPDXID": "SPDXRef-Package-aiocoap",
