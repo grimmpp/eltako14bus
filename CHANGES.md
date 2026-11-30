@@ -2,6 +2,13 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## Unreleased
+
+- Added the public EEP/profile contract: deterministic canonical registry,
+  machine-readable defaults and capabilities, explicit D2-01 command/channel
+  validation, and the ESP3-only `VLDMessage.to_esp3_frame()` boundary. Existing
+  ESP2 message APIs remain compatible.
+
 ## 2.0.0 — 2026-11-30
 
 This is the first stable 2.x release. It promotes the 2.0.0rc1 line and

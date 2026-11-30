@@ -1,6 +1,7 @@
 from .error import ParseError
 from .util import b2a, b2s
 
+
 def prettify(message):
     """Return the most specific decoder selected by :func:`classify_message`.
 
@@ -185,11 +186,40 @@ class VLDMessage:
     """
     org = 0xD2
 
-    def __init__(self, address, status, data, outgoing=False):
+    def __init__(self, address, status, data, outgoing=False, optional_data=b""):
+        address = bytes(address)
+        if len(address) != 4:
+            raise ValueError(
+                "VLDMessage field 'address' must contain exactly 4 bytes; "
+                "ESP3 sender addresses are four bytes")
+        if isinstance(status, bool) or not isinstance(status, int) or not 0 <= status <= 0xFF:
+            raise ValueError("VLDMessage field 'status' must be an integer in range 0..255")
+        data = bytes(data)
+        if not 1 <= len(data) <= 14:
+            raise ValueError(
+                "VLDMessage field 'data' payload length %d is invalid; "
+                "ESP3 RADIO_ERP1 supports 1..14 payload bytes" % len(data))
+        optional_data = bytes(optional_data)
+        if optional_data and len(optional_data) != 7:
+            raise ValueError(
+                "VLDMessage field 'optional_data' must contain exactly 7 bytes "
+                "when present")
         self.address = address
         self.status = status
-        self.data = bytes(data)
+        self.data = data
         self.outgoing = outgoing
+        self.optional_data = optional_data
+
+    def to_esp3_frame(self, destination=None):
+        """Convert this ESP3-only VLD telegram into a deterministic ESP3 frame.
+
+        VLD has no valid ESP2 serialization.  Outbound ESP3 telegrams require
+        a four-byte destination unless this message was created from a packet
+        retaining complete ``optional_data``.
+        """
+        from .esp3 import ESP3MessageAdapter
+        return ESP3MessageAdapter().convert_vld_to_esp3_frame(
+            self, destination=destination)
 
     def __repr__(self):
         return "<%s from %s, data %s, status = 0x%02x>" % (

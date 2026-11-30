@@ -14,9 +14,16 @@ are logged and ignored instead of terminating the communicator thread.
 
 import logging
 
-from .message import ESP2Message, RPSMessage, Regular1BSMessage, Regular4BSMessage, VLDMessage, prettify
+from .esp3_frame import ESP3_PACKET_RADIO_ERP1, ESP3Frame
+from .message import (
+    ESP2Message,
+    Regular1BSMessage,
+    Regular4BSMessage,
+    RPSMessage,
+    VLDMessage,
+    prettify,
+)
 from .radio import RadioTelegram, TelegramDirection
-from .esp3_frame import ESP3Frame, ESP3_PACKET_RADIO_ERP1
 
 
 class _NativeESP3Packet:
@@ -56,7 +63,7 @@ class ESP3MessageAdapter:
         this method.  The normal adapter path never imports it.
         """
         try:
-            from enocean.protocol.packet import PACKET, Packet, RORG
+            from enocean.protocol.packet import PACKET, RORG, Packet
         except ImportError as exc:
             raise RuntimeError(
                 "legacy enocean support requires installing the 'enocean' "
@@ -127,7 +134,7 @@ class ESP3MessageAdapter:
     def convert_vld_to_esp3(
         self,
         message,
-        destination,
+        destination=None,
         packet_factory=None,
         *,
         rssi_dbm=-255,
@@ -146,17 +153,37 @@ class ESP3MessageAdapter:
             raise TypeError("message must be a VLDMessage")
         if packet_factory is None:
             packet_factory = _native_packet_factory
-        telegram = RadioTelegram(
-            rorg=0xD2,
-            payload=message.data,
-            sender=message.address,
-            status=message.status,
-            direction=TelegramDirection.OUTGOING,
-            destination=destination,
-            subtelegram_count=subtelegram_count,
-            rssi_dbm=rssi_dbm,
-            security_level=security_level,
-        )
+        optional_data = getattr(message, "optional_data", b"")
+        if destination is None and not optional_data:
+            raise ValueError(
+                "VLDMessage transport error: an ESP3 destination with exactly "
+                "4 bytes is required for outbound VLD transmission")
+        if destination is not None and len(bytes(destination)) != 4:
+            raise ValueError(
+                "VLDMessage transport field 'destination' must contain exactly "
+                "4 bytes")
+        if optional_data:
+            telegram = RadioTelegram(
+                rorg=0xD2,
+                payload=message.data,
+                sender=message.address,
+                status=message.status,
+                direction=TelegramDirection.OUTGOING,
+                destination=destination,
+                raw_optional_data=optional_data,
+            )
+        else:
+            telegram = RadioTelegram(
+                rorg=0xD2,
+                payload=message.data,
+                sender=message.address,
+                status=message.status,
+                direction=TelegramDirection.OUTGOING,
+                destination=destination,
+                subtelegram_count=subtelegram_count,
+                rssi_dbm=rssi_dbm,
+                security_level=security_level,
+            )
         packet = telegram.to_esp3_packet(packet_factory)
         packet.rorg = 0xD2
         packet.packet_type = 1
@@ -165,7 +192,7 @@ class ESP3MessageAdapter:
     def convert_vld_to_esp3_frame(
         self,
         message,
-        destination,
+        destination=None,
         *,
         rssi_dbm=-255,
         security_level=0,
@@ -214,6 +241,7 @@ class ESP3MessageAdapter:
                     status=data[-1],
                     data=bytes(data[1:-5]),
                     outgoing=sub_telegram == 3,
+                    optional_data=bytes(optional) if len(optional) == 7 else b"",
                 )
             else:
                 return self._convert_response(packet)

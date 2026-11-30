@@ -1,10 +1,24 @@
+import inspect
+import json
+import re
 from collections import namedtuple
 from enum import Enum
 
 from eltakobus.util import DefaultEnum
+
 from .error import NotImplementedError, WrongOrgError
-from .message import RPSMessage, Regular1BSMessage, Regular4BSMessage, VLDMessage
-import re
+from .message import Regular1BSMessage, Regular4BSMessage, RPSMessage, VLDMessage
+
+
+def _json_value(value):
+    """Return a JSON-safe view without changing constructor defaults."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, dict):
+        return {str(key): _json_value(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_json_value(item) for item in value]
+    return value
 
 
 class EEPFieldMetadata(namedtuple(
@@ -38,14 +52,15 @@ class EEPFieldMetadata(namedtuple(
 
 
 class EEPMetadata(namedtuple(
-        "EEPMetadataBase", "eep name description org fields")):
+        "EEPMetadataBase", "eep name description org fields default_values")):
     """Human- and machine-readable description of an EEP profile."""
 
     __slots__ = ()
 
-    def __new__(cls, eep, name, description, org, fields=()):
+    def __new__(cls, eep, name, description, org, fields=(), default_values=None):
         return super(EEPMetadata, cls).__new__(
-            cls, eep, name, description, org, fields)
+            cls, eep, name, description, org, fields,
+            dict(default_values or {}))
 
     def with_eep(self, eep):
         return self._replace(eep=eep)
@@ -65,6 +80,7 @@ class EEPMetadata(namedtuple(
             "description": self.description,
             "org": self.org,
             "fields": [field.as_dict() for field in self.fields],
+            "default_values": _json_value(self.default_values),
         }
 
 class EEP:
@@ -81,6 +97,10 @@ class EEP:
         description="No metadata has been declared for this profile.",
         org=None,
     )
+    DEFAULT_VALUES = {}
+    ENCODABLE = None
+    PAYLOAD_LENGTHS = ()
+    TRANSPORT = None
 
     @classmethod
     def decode_message(cls, msg):
@@ -97,8 +117,75 @@ class EEP:
             cls.eep_string = cls.__name__.replace("_", "-")
             # Copy inherited metadata onto the concrete profile so callers
             # can use either ``Profile.metadata`` or ``Profile.get_metadata``.
-            cls.metadata = cls.metadata.with_eep(cls.eep_string)
+            declared_defaults = getattr(cls, "DEFAULT_VALUES", {})
+            defaults = (dict(declared_defaults) if declared_defaults
+                        else cls._constructor_defaults())
+            cls.metadata = cls.metadata.with_eep(cls.eep_string)._replace(
+                default_values=defaults)
             cls.__sublasses_by_string[cls.eep_string] = cls
+
+    @classmethod
+    def _constructor_defaults(cls):
+        """Return literal constructor defaults without instantiating a profile."""
+        result = {}
+        try:
+            parameters = inspect.signature(cls).parameters.values()
+        except (TypeError, ValueError):
+            return result
+        for parameter in parameters:
+            if parameter.kind in (parameter.VAR_POSITIONAL,
+                                  parameter.VAR_KEYWORD):
+                continue
+            if parameter.default is not inspect.Parameter.empty:
+                result[parameter.name] = parameter.default
+        return result
+
+    @classmethod
+    def default_values(cls):
+        """Return valid, machine-readable constructor defaults for this EEP.
+
+        Decode-only profiles expose an empty mapping.  Profiles that support
+        encoding advertise defaults that can be passed to their constructor;
+        D2 actuator profiles additionally provide an explicit valid command.
+        """
+        return dict(cls.metadata.default_values)
+
+    @classmethod
+    def profile_defaults(cls, eep):
+        """Return defaults for the canonical profile identified by *eep*."""
+        return cls.find(eep).default_values()
+
+    @classmethod
+    def capabilities(cls):
+        """Return the stable integration-facing capability contract."""
+        metadata = cls.get_metadata()
+        defaults = cls.default_values()
+        encodable = cls.ENCODABLE
+        if encodable is None:
+            encodable = bool(defaults)
+            if encodable:
+                try:
+                    instance = cls(**defaults)
+                    instance.encode_message(bytes(4))
+                except Exception:
+                    encodable = False
+        transport = cls.TRANSPORT
+        if transport is None:
+            transport = "ESP3" if metadata.org == 0xD2 else "ESP2"
+        result = metadata.as_dict()
+        result.update({
+            "eep_string": cls.eep_string,
+            "rorg": metadata.org,
+            "decodable": cls.decode_message is not EEP.decode_message,
+            "encodable": bool(encodable),
+            "transport": transport,
+            "payload_lengths": list(cls.PAYLOAD_LENGTHS),
+            "default_values": defaults,
+        })
+        if hasattr(cls, "COMMANDS"):
+            result["commands"] = dict(cls.COMMANDS)
+            result["encodable_commands"] = list(cls.ENCODABLE_COMMANDS)
+        return json.loads(json.dumps(result, default=str))
 
     @classmethod
     def get_metadata(cls) -> EEPMetadata:
@@ -115,15 +202,35 @@ class EEP:
     def find(cls, eep_string):
         eep = cls.__sublasses_by_string[eep_string]
         
-        if eep == None:
+        if eep is None:
             raise NotImplementedError
-        else:
-            return eep
+        return eep
+
+    @classmethod
+    def registry(cls):
+        """Return the canonical profiles in deterministic EEP order."""
+        return {name: cls.__sublasses_by_string[name]
+                for name in sorted(cls.__sublasses_by_string)}
+
+    @classmethod
+    def all_profiles(cls):
+        """Return each public canonical EEP profile exactly once."""
+        return tuple(cls.registry().values())
+
+    @classmethod
+    def find_all(cls, eep_string=None):
+        """Return all canonical profiles, or the matching profile as a tuple."""
+        if eep_string is None:
+            return cls.all_profiles()
+        try:
+            return (cls.find(eep_string),)
+        except KeyError:
+            return ()
 
     @classmethod
     def profiles(cls):
         """Return a copy of the registered EEP profile mapping."""
-        return dict(cls.__sublasses_by_string)
+        return cls.registry()
 
 # ======================================
 # MARK: - Rocker switch
@@ -218,10 +325,13 @@ class _RockerSwitch(EEP):
         self._second_action = second_action
 
 class F6_02_01(_RockerSwitch):
+    DEFAULT_VALUES = {"rocker_first_action": 0, "energy_bow": 0,
+                      "rocker_second_action": 0, "second_action": 0}
     """2-part Rocker switch, Application Style 1 (European, bottom switches
     on)"""
     
 class F6_02_02(_RockerSwitch):
+    DEFAULT_VALUES = F6_02_01.DEFAULT_VALUES
     """2-part Rocker switch, Application Style 2 (US, top switches on)"""
 
 
@@ -1043,6 +1153,7 @@ class _EltakoSwitchingCommand(EEP):
         self._state = state
 
 class M5_38_08(_EltakoSwitchingCommand):
+    DEFAULT_VALUES = {"state": 0}
     """Eltako Gateway Switching - This is implemented pretty rudimentary"""
 
 
@@ -2302,12 +2413,16 @@ class _AutomatedMeterReading(EEP):
         self._divisor = divisor
 
 class A5_12_01(_AutomatedMeterReading):
+    DEFAULT_VALUES = {"meter_reading": 0, "measurement_channel": 0,
+                      "learn_button": 1, "data_type": 0, "divisor": 0}
     """Automated Meter Reading - Electricity"""
 
 class A5_12_02(_AutomatedMeterReading):
+    DEFAULT_VALUES = A5_12_01.DEFAULT_VALUES
     """Automated Meter Reading - Gas"""
 
 class A5_12_03(_AutomatedMeterReading):
+    DEFAULT_VALUES = A5_12_01.DEFAULT_VALUES
     """Automated Meter Reading - Water"""
 
 # ======================================
@@ -2515,6 +2630,9 @@ class _OccupancySensor(EEP):
         self._support_volrage_availability = support_volrage_availability
 
 class A5_07_01(_OccupancySensor):
+    DEFAULT_VALUES = {"support_voltage": 0, "pir_status": 0,
+                      "pir_status_on": 0, "learn_button": 1,
+                      "support_volrage_availability": 1}
     """Occupancy Sensor"""
 
 class _BrightnessTwilightSensor(EEP):
@@ -2737,6 +2855,8 @@ class _DigitalInputAndBattery(EEP):
         self._learn_button = learn_button
 
 class A5_30_01(_DigitalInputAndBattery):
+    DEFAULT_VALUES = {"battery_status": 255, "contact_status": 0,
+                      "learn_button": 1}
     """Digital Input with battery status"""
 
 class _DigitalInputsAndTemperature(EEP):
@@ -2868,6 +2988,27 @@ class D2_01_0E(EEP):
     STATUS_RESPONSE = 0x04
     MEASUREMENT_QUERY = 0x06
     MEASUREMENT_RESPONSE = 0x07
+    COMMANDS = {
+        SET_OUTPUT: "set output",
+        STATUS_QUERY: "status query",
+        STATUS_RESPONSE: "status response (decode-only)",
+        MEASUREMENT_QUERY: "measurement query",
+        MEASUREMENT_RESPONSE: "measurement response (decode-only)",
+    }
+    ENCODABLE_COMMANDS = (SET_OUTPUT, STATUS_QUERY, MEASUREMENT_QUERY)
+    max_channel = 31
+    DEFAULT_VALUES = {
+        "command": SET_OUTPUT,
+        "channel": 0,
+        "output_value": 0,
+        "dim_value": 0,
+        "local_control": False,
+        "measurement_unit": 0,
+        "measurement_value": 0,
+    }
+    PAYLOAD_LENGTHS = (2, 3, 6)
+    TRANSPORT = "ESP3"
+    ENCODABLE = True
 
     @staticmethod
     def _command(data):
@@ -2917,12 +3058,38 @@ class D2_01_0E(EEP):
 
     def encode_message(self, address):
         command = self.command
+        if isinstance(command, bool) or not isinstance(command, int):
+            raise TypeError(
+                "%s field 'command' must be an integer; valid values are %s" %
+                (self.eep_string, sorted(self.COMMANDS)))
+        if command not in self.COMMANDS:
+            raise ValueError(
+                "%s field 'command' value %r is invalid; valid values are %s" %
+                (self.eep_string, command, sorted(self.COMMANDS)))
+        if command not in self.ENCODABLE_COMMANDS:
+            raise ValueError(
+                "%s field 'command' value %r is decode-only; encodable values are %s" %
+                (self.eep_string, command, list(self.ENCODABLE_COMMANDS)))
+        if isinstance(self.channel, bool) or not isinstance(self.channel, int):
+            raise TypeError(
+                "%s field 'channel' must be an integer in range 0..%d" %
+                (self.eep_string, self.max_channel))
+        if not 0 <= self.channel <= self.max_channel:
+            raise ValueError(
+                "%s field 'channel' value %r is outside the valid range 0..%d" %
+                (self.eep_string, self.channel, self.max_channel))
         sizes = {self.SET_OUTPUT: 3, self.STATUS_QUERY: 2, self.MEASUREMENT_QUERY: 2}
-        if command not in sizes:
-            raise ValueError("D2-01-0E command %s is not encodable" % command)
         data = bytearray(sizes[command])
         self._put(data, 4, 4, command)
         if command == self.SET_OUTPUT:
+            if isinstance(self.dim_value, bool) or not isinstance(self.dim_value, int) or not 0 <= self.dim_value <= 7:
+                raise ValueError(
+                    "%s field 'dim_value' value %r is outside the valid range 0..7" %
+                    (self.eep_string, self.dim_value))
+            if isinstance(self.output_value, bool) or not isinstance(self.output_value, int) or not 0 <= self.output_value <= 127:
+                raise ValueError(
+                    "%s field 'output_value' value %r is outside the valid range 0..127" %
+                    (self.eep_string, self.output_value))
             self._put(data, 8, 3, self.dim_value)
             self._put(data, 11, 5, self.channel)
             self._put(data, 17, 7, self.output_value)
@@ -2970,15 +3137,21 @@ class _D2_01_NoMetering(D2_01_0E):
             raise NotImplementedError(
                 "%s does not support D2-01 measurement commands" % cls.eep_string)
         if getattr(decoded, "channel", 0) > cls.max_channel:
-            raise ValueError("%s supports only channel 0" % cls.eep_string)
+            raise ValueError(
+                "%s field 'channel' value %r is outside the valid range 0..%d" %
+                (cls.eep_string, decoded.channel, cls.max_channel))
         return decoded
 
     def encode_message(self, address):
         if self.channel > self.max_channel:
-            raise ValueError("%s supports only channel 0" % self.eep_string)
+            raise ValueError(
+                "%s field 'channel' value %r is outside the valid range 0..%d" %
+                (self.eep_string, self.channel, self.max_channel))
         if self.command in (self.MEASUREMENT_QUERY, self.MEASUREMENT_RESPONSE):
             raise ValueError(
-                "%s does not support D2-01 measurement commands" % self.eep_string)
+                "%s field 'command' value %r is not encodable: this profile "
+                "does not support D2-01 measurement commands" %
+                (self.eep_string, self.command))
         return super().encode_message(address)
 
 
@@ -2997,6 +3170,9 @@ class D2_01_12(_D2_01_NoMetering):
 
 class D2_06_01(EEP):
     """Multisensor window handle, alarm and optional environment sensors."""
+    ENCODABLE = False
+    PAYLOAD_LENGTHS = (10,)
+    TRANSPORT = "ESP3"
     metadata = EEPMetadata("", "Multisensor window handle",
         "Window-handle, alarm, button and optional environment sensor values.", 0xD2, (
         EEPFieldMetadata("message_type", "VLD message type; only sensor values are decoded.",
@@ -3056,6 +3232,9 @@ class D2_00_01(EEP):
     It decodes the five documented message IDs but does not implement Smart
     Ack timing, chaining or transmission; those belong to a transaction layer.
     """
+    ENCODABLE = False
+    PAYLOAD_LENGTHS = (2, 3, 4, 5, 6)
+    TRANSPORT = "ESP3"
     metadata = EEPMetadata("", "RCP with temperature measurement and display",
         "Bidirectional room-control-panel messages with user actions, display content, measurements and configuration.", 0xD2, (
         EEPFieldMetadata("message_id", "Message ID in the low three bits of the first byte.", data_type="enum",
@@ -3194,6 +3373,9 @@ class D2_00_01(EEP):
 
 
 class _D2_14(EEP):
+    ENCODABLE = False
+    PAYLOAD_LENGTHS = (9,)
+    TRANSPORT = "ESP3"
     metadata = EEPMetadata("", "Indoor multisensor",
         "Temperature, humidity, illumination and three-axis acceleration VLD telegram.", 0xD2, (
         EEPFieldMetadata("temperature", "Measured temperature.", "°C", (-40.0, 60.0)),

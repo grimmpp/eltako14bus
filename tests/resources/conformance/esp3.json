@@ -42,6 +42,19 @@
       "optional_hex": "03ffffffff5000"
     },
     {
+      "id": "esp3-regression-addressed-d2-01-0e",
+      "status": "executable",
+      "provenance": {
+        "kind": "repository_regression",
+        "source": "tests/public_profile_contract_test.py",
+        "note": "Deterministic native ESP3 frame for an addressed D2-01 output command."
+      },
+      "wire_hex": "55000a0701ebd201000064ffc3322b0003051c0d4fff00a6",
+      "packet_type": 1,
+      "data_hex": "d201000064ffc3322b00",
+      "optional_hex": "03051c0d4fff00"
+    },
+    {
       "id": "esp3-official-response-example",
       "status": "placeholder",
       "provenance": {

@@ -5,22 +5,53 @@ side of the integration contract: names, EEP identifiers, constructors,
 properties, and common outgoing telegrams.
 """
 
-import unittest
 import ast
-from pathlib import Path
 import subprocess
 import sys
+import unittest
+from pathlib import Path
 
 from eltakobus.eep import (
-    A5_04_01, A5_04_02, A5_04_03, A5_06_01, A5_07_01, A5_08_01,
-    A5_09_0C, A5_10_03, A5_10_06, A5_10_12, A5_12_01, A5_12_02,
-    A5_12_03, A5_13_01, A5_30_01, A5_30_03, A5_38_08,
-    CentralCommandDimming, CentralCommandSwitching, D5_00_01, EEP,
-    F6_01_01, F6_02_01, F6_02_02, F6_10_00, G5_3F_7F, H5_3F_7F,
-    M5_38_08, VOC_SubstancesType, WindowHandlePosition,
+    A5_04_01,
+    A5_04_02,
+    A5_04_03,
+    A5_06_01,
+    A5_07_01,
+    A5_08_01,
+    A5_09_0C,
+    A5_10_03,
+    A5_10_06,
+    A5_10_12,
+    A5_12_01,
+    A5_12_02,
+    A5_12_03,
+    A5_13_01,
+    A5_30_01,
+    A5_30_03,
+    A5_38_08,
+    D5_00_01,
+    EEP,
+    F6_01_01,
+    F6_02_01,
+    F6_02_02,
+    F6_10_00,
+    G5_3F_7F,
+    H5_3F_7F,
+    M5_38_08,
+    CentralCommandDimming,
+    CentralCommandSwitching,
+    VOC_SubstancesType,
+    WindowHandlePosition,
 )
 from eltakobus.esp3 import ESP3MessageAdapter
-
+from eltakobus.gateway_identity import fam_usb_base_id_request
+from eltakobus.message import (
+    EltakoWrapped4BS,
+    EltakoWrappedRPS,
+    Regular1BSMessage,
+    Regular4BSMessage,
+    RPSMessage,
+)
 
 ADDRESS = bytes.fromhex("01020304")
 
@@ -143,6 +174,19 @@ class HomeAssistantCompatibilityTest(unittest.TestCase):
             check=False,
         )
         self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_legacy_esp2_and_identity_contracts_remain_public(self):
+        """The stable profile API does not remove existing ESP2 entry points."""
+        from eltakobus.serial import RS485SerialInterfaceV2
+
+        for message_type in (RPSMessage, Regular1BSMessage, Regular4BSMessage,
+                             EltakoWrappedRPS, EltakoWrapped4BS):
+            self.assertTrue(callable(message_type.parse))
+        self.assertTrue(issubclass(RS485SerialInterfaceV2, __import__(
+            "threading").Thread))
+        request = fam_usb_base_id_request()
+        self.assertEqual(bytes.fromhex("ab58000000000000000000"), request.body)
+        self.assertEqual(14, len(request.serialize()))
 
 
 if __name__ == '__main__':
