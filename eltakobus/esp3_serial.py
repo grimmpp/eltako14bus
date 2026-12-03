@@ -270,7 +270,15 @@ class ESP3SerialInterface(_ESP3ThreadTransport):
         self._io = serial.serial_for_url(self.filename, self.baud_rate, timeout=0.1, write_timeout=0.1)
 
     def _read(self) -> bytes:
-        return self._io.read_all()
+        # read_all() is read(in_waiting): with nothing waiting it returns at once and the port
+        # timeout never applies, so the receive loop would spin at 100 % of a CPU core.
+        # Block for the first byte (up to the port timeout), then take whatever has arrived.
+        data = self._io.read(1)
+        if data:
+            waiting = self._io.in_waiting
+            if waiting:
+                data += self._io.read(waiting)
+        return data
 
     def _write(self, data: bytes) -> None:
         with self._write_lock:
