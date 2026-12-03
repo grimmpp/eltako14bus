@@ -2,7 +2,8 @@ import inspect
 import json
 import re
 from collections import namedtuple
-from enum import Enum
+from dataclasses import dataclass
+from enum import Enum, IntEnum
 
 from eltakobus.util import DefaultEnum
 
@@ -49,6 +50,87 @@ class EEPFieldMetadata(namedtuple(
             "data_type": self.data_type,
         }
         return result
+
+
+class D2_01MeasurementUnit(IntEnum):
+    """Wire units used by D2-01 CMD 0x7 measurement responses.
+
+    The value is transmitted directly in the EEP ``UN`` field.  The raw
+    measurement value is therefore already expressed in this unit; no hidden
+    device-specific scale factor is applied.  ``normalized_value`` converts
+    energy to Wh and power to W for consumers that need one stable base unit.
+    """
+
+    ENERGY_WS = 0x00
+    ENERGY_WH = 0x01
+    ENERGY_KWH = 0x02
+    POWER_W = 0x03
+    POWER_KW = 0x04
+
+    @classmethod
+    def from_wire(cls, value):
+        try:
+            return cls(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "D2-01 field 'measurement_unit' value %r is invalid; "
+                "valid values are 0..4 (0=Ws, 1=Wh, 2=kWh, 3=W, 4=kW)" % value
+            ) from exc
+
+    @property
+    def label(self) -> str:
+        return ("Ws", "Wh", "kWh", "W", "kW")[self.value]
+
+    @property
+    def quantity(self) -> str:
+        return "energy" if self.value <= self.ENERGY_KWH else "power"
+
+    @property
+    def normalized_unit(self) -> str:
+        return "Wh" if self.quantity == "energy" else "W"
+
+    def normalize(self, raw_value: int) -> float:
+        if isinstance(raw_value, bool) or not isinstance(raw_value, int):
+            raise TypeError("measurement_value must be an integer")
+        if not 0 <= raw_value <= 0xFFFFFFFF:
+            raise ValueError("measurement_value must be in range 0..4294967295")
+        if self is self.ENERGY_WS:
+            return raw_value / 3600.0
+        if self is self.ENERGY_KWH:
+            return raw_value * 1000.0
+        if self is self.POWER_KW:
+            return raw_value * 1000.0
+        return float(raw_value)
+
+
+@dataclass(frozen=True)
+class D2_01Measurement:
+    """Validated CMD 0x7 value with raw and normalized representations."""
+
+    raw_value: int
+    unit: D2_01MeasurementUnit
+
+    def __post_init__(self):
+        if not isinstance(self.unit, D2_01MeasurementUnit):
+            object.__setattr__(self, "unit", D2_01MeasurementUnit.from_wire(self.unit))
+        if isinstance(self.raw_value, bool) or not isinstance(self.raw_value, int):
+            raise TypeError("measurement_value must be an integer")
+        if not 0 <= self.raw_value <= 0xFFFFFFFF:
+            raise ValueError("measurement_value must be in range 0..4294967295")
+
+    @property
+    def value(self) -> int:
+        """Raw value exactly as transmitted by the EEP."""
+        return self.raw_value
+
+    @property
+    def normalized_value(self) -> float:
+        """Energy in Wh or power in W, depending on ``normalized_unit``."""
+        return self.unit.normalize(self.raw_value)
+
+    @property
+    def normalized_unit(self) -> str:
+        return self.unit.normalized_unit
 
 
 class EEPMetadata(namedtuple(
@@ -185,6 +267,16 @@ class EEP:
         if hasattr(cls, "COMMANDS"):
             result["commands"] = dict(cls.COMMANDS)
             result["encodable_commands"] = list(cls.ENCODABLE_COMMANDS)
+        for name in (
+            "supports_measurement", "supports_power_measurement",
+            "supports_energy_measurement", "channel_count",
+            "supported_measurement_units",
+        ):
+            if hasattr(cls, name):
+                value = getattr(cls, name)
+                if name == "supported_measurement_units":
+                    value = [item.value if isinstance(item, Enum) else item for item in value]
+                result[name] = value
         return json.loads(json.dumps(result, default=str))
 
     @classmethod
@@ -2974,7 +3066,7 @@ class D2_01_0E(EEP):
                                  6: "measurement query", 7: "measurement response"}),
         EEPFieldMetadata("channel", "I/O channel.", data_type="integer", value_range=(0, 31)),
         EEPFieldMetadata("output_value", "Output value (0=off, 1..100=on/percent).",
-                         data_type="integer", value_range=(0, 127)),
+                         data_type="integer", value_range=(0, 100)),
         EEPFieldMetadata("dim_value", "Dimming action.", data_type="integer", value_range=(0, 7)),
         EEPFieldMetadata("local_control", "Whether local control is enabled.", data_type="boolean"),
         EEPFieldMetadata("measurement_unit", "Measurement unit.", data_type="enum",
@@ -2997,6 +3089,11 @@ class D2_01_0E(EEP):
     }
     ENCODABLE_COMMANDS = (SET_OUTPUT, STATUS_QUERY, MEASUREMENT_QUERY)
     max_channel = 31
+    channel_count = 32
+    supports_measurement = True
+    supports_power_measurement = True
+    supports_energy_measurement = True
+    supported_measurement_units = tuple(D2_01MeasurementUnit)
     DEFAULT_VALUES = {
         "command": SET_OUTPUT,
         "channel": 0,
@@ -3020,14 +3117,18 @@ class D2_01_0E(EEP):
         command = cls._command(data)
         values = {"command": command, "raw_data": data}
         if command == cls.SET_OUTPUT:
-            data = _vld_message_data(msg, 3)
+            data = cls._exact_payload(msg, 3)
             values.update(dim_value=_vld_bits(data, 8, 3),
                           channel=_vld_bits(data, 11, 5),
                           output_value=_vld_bits(data, 17, 7))
+            cls._validate_channel(values["channel"])
+            cls._validate_output(values["output_value"])
         elif command == cls.STATUS_QUERY:
+            data = cls._exact_payload(msg, 2)
             values["channel"] = _vld_bits(data, 11, 5)
+            cls._validate_channel(values["channel"])
         elif command == cls.STATUS_RESPONSE:
-            data = _vld_message_data(msg, 3)
+            data = cls._exact_payload(msg, 3)
             values.update(power_failure=bool(_vld_bits(data, 0, 1)),
                           power_failure_detected=bool(_vld_bits(data, 1, 1)),
                           over_current=bool(_vld_bits(data, 8, 1)),
@@ -3035,17 +3136,49 @@ class D2_01_0E(EEP):
                           channel=_vld_bits(data, 11, 5),
                           local_control=bool(_vld_bits(data, 16, 1)),
                           output_value=_vld_bits(data, 17, 7))
+            cls._validate_channel(values["channel"])
+            cls._validate_output(values["output_value"])
         elif command == cls.MEASUREMENT_QUERY:
+            data = cls._exact_payload(msg, 2)
             values.update(power_query=bool(_vld_bits(data, 10, 1)),
                           channel=_vld_bits(data, 11, 5))
+            cls._validate_channel(values["channel"])
         elif command == cls.MEASUREMENT_RESPONSE:
-            data = _vld_message_data(msg, 6)
+            data = cls._exact_payload(msg, 6)
+            unit = _vld_bits(data, 8, 3)
+            D2_01MeasurementUnit.from_wire(unit)
             values.update(measurement_unit=_vld_bits(data, 8, 3),
                           channel=_vld_bits(data, 11, 5),
                           measurement_value=_vld_bits(data, 16, 32))
+            cls._validate_channel(values["channel"])
         else:
             raise NotImplementedError("D2-01-0E command 0x%X is not implemented" % command)
         return cls(**values)
+
+    @classmethod
+    def _exact_payload(cls, msg, length):
+        if getattr(msg, "org", None) != 0xD2:
+            raise WrongOrgError
+        data = bytes(msg.data)
+        if len(data) != length:
+            raise ValueError(
+                "%s command payload length %d is invalid; expected exactly %d bytes" %
+                (cls.eep_string, len(data), length))
+        return data
+
+    @classmethod
+    def _validate_channel(cls, channel):
+        if isinstance(channel, bool) or not isinstance(channel, int) or not 0 <= channel <= cls.max_channel:
+            raise ValueError(
+                "%s field 'channel' value %r is outside the valid range 0..%d" %
+                (cls.eep_string, channel, cls.max_channel))
+
+    @classmethod
+    def _validate_output(cls, output_value):
+        if isinstance(output_value, bool) or not isinstance(output_value, int) or not 0 <= output_value <= 100:
+            raise ValueError(
+                "%s field 'output_value' value %r is invalid; valid range is 0..100" %
+                (cls.eep_string, output_value))
 
     @staticmethod
     def _put(data, offset, size, value):
@@ -3100,6 +3233,36 @@ class D2_01_0E(EEP):
             self._put(data, 11, 5, self.channel)
         return VLDMessage(address, 0, data, True)
 
+    @classmethod
+    def build_status_query(cls, address, channel=0):
+        """Build a native VLD CMD 0x3 status query for *channel*."""
+        return cls(command=cls.STATUS_QUERY, channel=channel).encode_message(address)
+
+    @classmethod
+    def build_measurement_query(cls, address, channel=0, power=True):
+        """Build a native VLD CMD 0x6 power or energy query.
+
+        ``power=True`` encodes ``power_query=1``; ``False`` requests energy.
+        The returned :class:`VLDMessage` must be converted with
+        ``to_esp3_frame(destination=...)`` so the ESP3 destination is retained.
+        """
+        if not isinstance(power, bool):
+            raise TypeError("power must be a boolean")
+        return cls(command=cls.MEASUREMENT_QUERY, channel=channel,
+                   power_query=power).encode_message(address)
+
+    @property
+    def measurement_unit_enum(self):
+        """Return the validated unit enum for a CMD 0x7 response."""
+        if self.command != self.MEASUREMENT_RESPONSE:
+            raise ValueError("%s field 'measurement_unit' is only valid for CMD 0x7" % self.eep_string)
+        return D2_01MeasurementUnit.from_wire(self.measurement_unit)
+
+    @property
+    def measurement(self):
+        """Return a validated raw and normalized CMD 0x7 measurement."""
+        return D2_01Measurement(self.measurement_value, self.measurement_unit_enum)
+
     def __init__(self, command=SET_OUTPUT, channel=0, output_value=0, dim_value=0,
                  local_control=False, measurement_unit=0, measurement_value=0,
                  switch=None, **values):
@@ -3128,7 +3291,11 @@ class _D2_01_NoMetering(D2_01_0E):
     measurement query to a NodOn relay that cannot answer it.
     """
     max_channel = 0
+    channel_count = 1
     supports_measurement = False
+    supports_power_measurement = False
+    supports_energy_measurement = False
+    supported_measurement_units = ()
 
     @classmethod
     def decode_message(cls, msg):
@@ -3166,6 +3333,7 @@ class D2_01_0F(_D2_01_NoMetering):
 class D2_01_12(_D2_01_NoMetering):
     """NodOn two-channel slot-in/in-wall actuator without metering."""
     max_channel = 1
+    channel_count = 2
 
 
 class D2_06_01(EEP):

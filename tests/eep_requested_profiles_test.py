@@ -21,6 +21,8 @@ from eltakobus.eep import (
     D2_01_0E,
     D2_01_0F,
     D2_01_12,
+    D2_01Measurement,
+    D2_01MeasurementUnit,
     D2_06_01,
     D2_14_40,
     D2_14_41,
@@ -136,6 +138,62 @@ class TestRequestedD2Profiles(unittest.TestCase):
         decoded = D2_01_0E.decode_message(VLDMessage(bytes(4), 0, measurement))
         self.assertEqual((3, 123456),
                          (decoded.measurement_unit, decoded.measurement_value))
+
+    def test_d2010e_measurement_units_are_validated_and_normalized(self):
+        expected = {
+            0: ("Ws", "Wh", 10 / 3600.0),
+            1: ("Wh", "Wh", 10.0),
+            2: ("kWh", "Wh", 10000.0),
+            3: ("W", "W", 10.0),
+            4: ("kW", "W", 10000.0),
+        }
+        for wire_unit, (label, normalized_unit, normalized) in expected.items():
+            with self.subTest(wire_unit=wire_unit):
+                measurement = D2_01Measurement(10, D2_01MeasurementUnit.from_wire(wire_unit))
+                self.assertEqual(label, measurement.unit.label)
+                self.assertEqual(normalized_unit, measurement.normalized_unit)
+                self.assertAlmostEqual(normalized, measurement.normalized_value)
+        with self.assertRaisesRegex(ValueError, "measurement_unit.*valid values"):
+            D2_01MeasurementUnit.from_wire(5)
+
+    def test_d2010e_query_builders_preserve_address_at_esp3_boundary(self):
+        sender = bytes.fromhex("01020304")
+        destination = bytes.fromhex("aabbccdd")
+        status = D2_01_0E.build_status_query(sender, channel=0)
+        power = D2_01_0E.build_measurement_query(sender, channel=0, power=True)
+        energy = D2_01_0E.build_measurement_query(sender, channel=0, power=False)
+        self.assertEqual("0300", status.data.hex())
+        self.assertEqual("0620", power.data.hex())
+        self.assertEqual("0600", energy.data.hex())
+        frame = power.to_esp3_frame(destination=destination)
+        self.assertEqual(destination, frame.optional[1:5])
+        self.assertEqual(sender, frame.data[-5:-1])
+
+    def test_d2010e_rejects_reserved_units_truncated_payloads_and_invalid_output(self):
+        reserved = bytearray.fromhex("076000000001")
+        D2_01_0E._put(reserved, 8, 3, 5)
+        with self.assertRaisesRegex(ValueError, "measurement_unit"):
+            D2_01_0E.decode_message(VLDMessage(bytes(4), 0, reserved))
+        with self.assertRaisesRegex(ValueError, "payload length"):
+            D2_01_0E.decode_message(VLDMessage(bytes(4), 0, bytes.fromhex("0760")))
+        invalid_output = bytearray.fromhex("041000")
+        D2_01_0E._put(invalid_output, 17, 7, 101)
+        with self.assertRaisesRegex(ValueError, "output_value"):
+            D2_01_0E.decode_message(VLDMessage(bytes(4), 0, invalid_output))
+
+    def test_d2010e_capabilities_describe_measurement_and_channels(self):
+        metering = D2_01_0E.capabilities()
+        self.assertEqual((True, True, True, 32, [0, 1, 2, 3, 4]),
+                         (metering["supports_measurement"],
+                          metering["supports_power_measurement"],
+                          metering["supports_energy_measurement"],
+                          metering["channel_count"],
+                          metering["supported_measurement_units"]))
+        self.assertEqual((False, False, False, 1, []), tuple(
+            D2_01_0D.capabilities()[key] for key in (
+                "supports_measurement", "supports_power_measurement",
+                "supports_energy_measurement", "channel_count", "supported_measurement_units")))
+        self.assertEqual(2, D2_01_12.capabilities()["channel_count"])
 
     def test_nodon_single_channel_variants_reuse_d201_layout_without_metering(self):
         """NodOn 1-channel variants accept output/status, not meter commands."""

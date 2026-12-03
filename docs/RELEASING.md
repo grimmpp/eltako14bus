@@ -94,8 +94,8 @@ Release:
 3. Create and push an annotated tag matching the package version, for example:
 
    ```sh
-   git tag -a v2.0.2 -m "Release v2.0.2"
-   git push origin v2.0.2
+   git tag -a v2.0.3 -m "Release v2.0.3"
+   git push origin v2.0.3
    ```
 
 4. Create a GitHub Release for that tag and paste the corresponding

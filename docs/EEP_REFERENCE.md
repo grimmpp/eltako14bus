@@ -123,7 +123,7 @@ the corresponding physical property is returned as `None`.
 |---|---|---:|---|
 | D2-00-01 | RCP with temperature measurement and display | D2 | message IDs A–E: user actions, display content, repeated set point, temperature measurement and sensor configuration |
 | D2-01-0D | Electronic switch, one channel, without metering | D2 | D2-01 output/status commands; measurement commands are rejected |
-| D2-01-0E | Electronic switch with energy measurement | D2 | `command`; `channel` 0…31; `output_value` 0…100 %; `dim_value` 0…100 %; `local_control` 0…1; `measurement_unit`; `measurement_value`; output/status commands plus power/energy measurement query and response |
+| D2-01-0E | Electronic switch with energy measurement | D2 | `command`; `channel` 0…31; `output_value` 0…100 %; `dim_value` 0…7; `local_control` 0…1; `measurement_unit` 0…4; `measurement_value` 0…4,294,967,295; output/status commands plus power/energy measurement query and response |
 | D2-01-0F | NodOn electronic switch, one channel, without metering | D2 | D2-01 output/status commands; only channel 0 is accepted |
 | D2-01-12 | NodOn electronic switch, two channels, without metering | D2 | D2-01 output/status commands; channels 0 and 1 are accepted |
 | D2-06-01 | Multisensor window handle | D2 | handle/window/button/alarm state; `temperature` −20…60 °C; `humidity` 0…100 %; `illumination` 0…60,000 lx; `battery_state` 0…100 % |
@@ -133,6 +133,29 @@ the corresponding physical property is returned as `None`.
 D2-14-40 is marked as a draft proposal in the current EEP Viewer material;
 applications should therefore keep the raw values and tolerate future profile
 revisions.
+
+### D2-01 measurement values
+
+`D2_01MeasurementUnit` maps the wire codes without inventing a scale factor:
+
+| Code | Wire unit | Quantity | Normalized unit |
+|---:|---|---|---|
+| 0 | Ws | energy | Wh (`raw / 3600`) |
+| 1 | Wh | energy | Wh |
+| 2 | kWh | energy | Wh (`raw * 1000`) |
+| 3 | W | power | W |
+| 4 | kW | power | W (`raw * 1000`) |
+
+`D2_01Measurement` exposes both `raw_value`/`value` and
+`normalized_value`/`normalized_unit`. Codes 5–7 are reserved and raise
+`ValueError`; they are never silently interpreted. The raw value is an
+unsigned 32-bit integer directly expressed in the selected wire unit.
+
+Use `D2_01_0E.build_status_query(address, channel)` or
+`build_measurement_query(address, channel, power)` to create a query. These
+return `VLDMessage`; call `to_esp3_frame(destination=...)` to produce the
+native addressed ESP3 frame. No ESP2 conversion is involved, so the
+destination remains intact.
 
 Before v2, this library accidentally published the D2-06-01 sensor layout as
 `D2_00_01`. See the [D2 migration guide](D2_EEP_MIGRATION.md) when upgrading a

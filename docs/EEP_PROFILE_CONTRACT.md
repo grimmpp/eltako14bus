@@ -43,3 +43,14 @@ The destination is a four-byte ESP3 address. VLD has no semantically correct
 ESP2 serialization and therefore intentionally has no `serialize()` method.
 Decode-only D2 sensor profiles advertise `encodable=False` and their supported
 payload lengths without pretending that they can be transmitted.
+
+`D2-01-0E` additionally advertises `supports_measurement`,
+`supports_power_measurement`, `supports_energy_measurement`, `channel_count`
+and `supported_measurement_units` through `EEP.capabilities()`. The three
+non-metering profiles advertise measurement support as false; their channel
+counts are 1, 1 and 2 respectively.
+
+CMD 0x7 responses can be consumed through the public
+`D2_01MeasurementUnit` and `D2_01Measurement` types. Reserved unit codes are
+rejected. The wire value is not scaled by the EEP; the helper only provides an
+explicit normalized view (energy in Wh, power in W).

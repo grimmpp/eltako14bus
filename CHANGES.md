@@ -2,6 +2,17 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.3 — 2026-12-03
+
+- Added the public `D2_01MeasurementUnit` and `D2_01Measurement` API for validated
+  CMD 0x7 measurements in Ws, Wh, kWh, W and kW.
+- Added explicit normalized values (energy in Wh, power in W) without silently
+  interpreting reserved unit codes.
+- Added D2-01 status and measurement query builders with channel validation and
+  native ESP3 destination preservation.
+- Added D2-01 response length, channel, output and unit validation plus
+  machine-readable measurement capabilities for metering and NodOn profiles.
+
 ## 2.0.2 — 2026-11-30
 
 - Added native thread-compatible `ESP3SerialInterface` and `ESP3TCPInterface` transports.

@@ -17,13 +17,13 @@ class TestPackageMetadata(unittest.TestCase):
                           and getattr(node.func, "attr", None) == "setup")
         version = next(keyword.value.value for keyword in setup_call.keywords
                        if keyword.arg == "version")
-        self.assertEqual("2.0.2", version)
+        self.assertEqual("2.0.3", version)
 
     def test_release_docs_name_the_same_version(self):
         """Release notes and the release guide must mention the same version."""
         root = Path(__file__).parents[1]
-        self.assertIn("## 2.0.2", (root / "CHANGES.md").read_text())
-        self.assertIn("v2.0.2", (root / "docs" / "RELEASING.md").read_text())
+        self.assertIn("## 2.0.3", (root / "CHANGES.md").read_text())
+        self.assertIn("v2.0.3", (root / "docs" / "RELEASING.md").read_text())
 
     def test_retired_esp3_dependencies_are_not_declared(self):
         """Native ESP3 support must not pull in retired third-party packages."""
