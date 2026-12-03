@@ -2,6 +2,16 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.5 — 2026-12-03
+
+- Added the public `H7-3F-7F` free RGBW/WWKW profile for FRGBW14, FRGBW71L
+  and FWWKW71L, including validated 10-bit absolute dimming, relative
+  channel masks, native addressed ESP3 conversion and exact teach-in/
+  confirmation telegrams.
+
+This patch contains no Home Assistant-specific workaround and preserves the
+existing ESP2, ESP3 and EEP APIs.
+
 ## 2.0.4 — 2026-12-03
 
 - Added the shared public `ESP3FrameTransport` protocol and canonical

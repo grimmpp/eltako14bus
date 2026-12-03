@@ -3,7 +3,7 @@ import json
 import re
 from collections import namedtuple
 from dataclasses import dataclass
-from enum import Enum, IntEnum
+from enum import Enum, IntEnum, IntFlag
 
 from eltakobus.util import DefaultEnum
 
@@ -274,7 +274,7 @@ class EEP:
         for name in (
             "supports_measurement", "supports_power_measurement",
             "supports_energy_measurement", "channel_count",
-            "supported_measurement_units",
+            "supported_measurement_units", "native_esp3",
         ):
             if hasattr(cls, name):
                 value = getattr(cls, name)
@@ -2655,6 +2655,237 @@ class _EltakoShutterCommand(EEP):
 
 class H5_3F_7F(_EltakoShutterCommand):
     """Eltako Shutter Command"""
+
+
+class Free3F7FDeviceType(str, Enum):
+    """Device family using the Eltako free profile ``07-3F-7F``."""
+
+    FRGBW = "FRGBW"
+    FWWKW = "FWWKW"
+
+
+class Free3F7FChannel(IntFlag):
+    """Channel bits used by relative free-profile dimming commands."""
+
+    RED_OR_WARM_WHITE = 0x01
+    GREEN_OR_COLD_WHITE = 0x02
+    BLUE = 0x04
+    WHITE = 0x08
+
+
+class Free3F7FCommand(IntEnum):
+    """DB0 command values for the free RGBW/WWKW profile."""
+
+    CONFIRMATION = 0x0E
+    CONTROLLER = 0x0F
+    ABSOLUTE_CHANNEL_0 = 0x10
+    ABSOLUTE_CHANNEL_1 = 0x11
+    ABSOLUTE_CHANNEL_2 = 0x12
+    ABSOLUTE_CHANNEL_3 = 0x13
+    DIM_UP = 0x30
+    DIM_DOWN = 0x31
+    DIM_STOP = 0x32
+
+
+class H7_3F_7F(EEP):
+    """Eltako free RGBW/WWKW profile ``07-3F-7F``.
+
+    The wire payload is four bytes in DB3..DB0 order.  ``FRGBW`` uses
+    channels red, green, blue and white; ``FWWKW`` uses warm-white and
+    cold-white.  Absolute values occupy DB3..DB2 as an unsigned 10-bit value,
+    while relative commands use DB3 as speed and DB2 as a channel mask.
+
+    Although the EEP is written ``07-3F-7F`` in Eltako documentation, its
+    telegram is ORG ``0x07`` (the library's 4BS model), not native D2 VLD.
+    ESP3 callers should convert the returned ``Regular4BSMessage`` through the
+    native ESP3 adapter, which emits RADIO_ERP1 RORG ``0xA5`` without losing
+    sender, status or destination metadata.
+    """
+
+    metadata = EEPMetadata("", "Free RGBW/WWKW controller",
+        "Eltako FRGBW14/71L and FWWKW71L 10-bit colour-channel control.", 0x07, (
+        EEPFieldMetadata("device_type", "FRGBW or FWWKW device family.", data_type="enum",
+                         values={"FRGBW": "RGBW", "FWWKW": "warm-white/cold-white"}),
+        EEPFieldMetadata("command", "DB0 command or absolute channel selector.", data_type="enum",
+                         values={0x0E: "confirmation", 0x0F: "controller",
+                                 0x10: "absolute channel 0", 0x11: "absolute channel 1",
+                                 0x12: "absolute channel 2", 0x13: "absolute channel 3",
+                                 0x30: "dim up", 0x31: "dim down", 0x32: "dim stop"}),
+        EEPFieldMetadata("channel", "Absolute channel selector.", data_type="integer", value_range=(0, 3)),
+        EEPFieldMetadata("channel_mask", "Relative dimming channel mask.", data_type="integer", value_range=(1, 15)),
+        EEPFieldMetadata("dim_value", "Absolute 10-bit dimming value.", "%", (0, 1023)),
+        EEPFieldMetadata("dim_speed", "Relative dimming speed byte.", data_type="integer", value_range=(0, 255)),
+        EEPFieldMetadata("confirmation_request", "Confirmation request marker.", data_type="integer", value_range=(0, 255)),
+    ))
+    ORG = 0x07
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    native_esp3 = True
+    ENCODABLE = True
+    SPEC_REFERENCE = "ELTAKO free profile 07-3F-7F"
+    TEACH_IN = bytes.fromhex("FF F8 0D 87")
+    CONFIRMATION = bytes.fromhex("FF F8 0D 86")
+    DEFAULT_VALUES = {
+        "device_type": "FRGBW",
+        "command": Free3F7FCommand.ABSOLUTE_CHANNEL_0,
+        "channel": 0,
+        "dim_value": 0,
+        "dim_speed": 0,
+        "channel_mask": int(Free3F7FChannel.RED_OR_WARM_WHITE),
+        "confirmation_request": 2,
+    }
+
+    @classmethod
+    def _normalize_device_type(cls, device_type):
+        try:
+            return Free3F7FDeviceType(device_type)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "%s field 'device_type' value %r is invalid; valid values are FRGBW and FWWKW" %
+                (cls.eep_string, device_type)) from exc
+
+    @classmethod
+    def _validate_payload(cls, msg):
+        if getattr(msg, "org", None) != cls.ORG:
+            raise WrongOrgError("%s expects ORG 0x07" % cls.eep_string)
+        data = bytes(msg.data)
+        if len(data) != 4:
+            raise ValueError(
+                "%s payload length %d is invalid; expected exactly 4 bytes" %
+                (cls.eep_string, len(data)))
+        return data
+
+    @classmethod
+    def _validate_channel(cls, device_type, channel):
+        if isinstance(channel, bool) or not isinstance(channel, int):
+            raise TypeError("%s field 'channel' must be an integer" % cls.eep_string)
+        maximum = 3 if device_type is Free3F7FDeviceType.FRGBW else 1
+        if not 0 <= channel <= maximum:
+            raise ValueError(
+                "%s field 'channel' value %r is outside the valid range 0..%d for %s" %
+                (cls.eep_string, channel, maximum, device_type.value))
+
+    @classmethod
+    def _validate_mask(cls, device_type, channel_mask):
+        if isinstance(channel_mask, bool) or not isinstance(channel_mask, int):
+            raise TypeError("%s field 'channel_mask' must be an integer bit mask" % cls.eep_string)
+        maximum = 0x0F if device_type is Free3F7FDeviceType.FRGBW else 0x03
+        if not 1 <= channel_mask <= maximum or channel_mask & ~maximum:
+            raise ValueError(
+                "%s field 'channel_mask' value 0x%X contains unsupported channel bits; valid mask is 0x01..0x%02X for %s" %
+                (cls.eep_string, channel_mask, maximum, device_type.value))
+
+    @classmethod
+    def _validate_dim_value(cls, dim_value):
+        if isinstance(dim_value, bool) or not isinstance(dim_value, int):
+            raise TypeError("%s field 'dim_value' must be an integer in range 0..1023" % cls.eep_string)
+        if not 0 <= dim_value <= 1023:
+            raise ValueError(
+                "%s field 'dim_value' value %r is outside the valid range 0..1023" %
+                (cls.eep_string, dim_value))
+
+    @classmethod
+    def decode_message(cls, msg, device_type=Free3F7FDeviceType.FRGBW):
+        device_type = cls._normalize_device_type(device_type)
+        data = cls._validate_payload(msg)
+        if data == cls.TEACH_IN:
+            return cls(device_type=device_type, command=0x87, message_type="teach_in", raw_data=data)
+        if data == cls.CONFIRMATION:
+            return cls(device_type=device_type, command=0x86, message_type="confirmation", raw_data=data)
+        command = data[3]
+        if command == Free3F7FCommand.CONFIRMATION:
+            if data[:2] != b"\x00\x00" or data[2] != 0x02:
+                raise ValueError(
+                    "%s confirmation request has invalid data bytes; expected 00 00 02 0E" % cls.eep_string)
+            return cls(device_type=device_type, command=command, confirmation_request=data[2], raw_data=data)
+        if command == Free3F7FCommand.CONTROLLER:
+            return cls(device_type=device_type, command=command, raw_data=data)
+        if command in (Free3F7FCommand.ABSOLUTE_CHANNEL_0,
+                       Free3F7FCommand.ABSOLUTE_CHANNEL_1,
+                       Free3F7FCommand.ABSOLUTE_CHANNEL_2,
+                       Free3F7FCommand.ABSOLUTE_CHANNEL_3):
+            channel = int(command) - int(Free3F7FCommand.ABSOLUTE_CHANNEL_0)
+            cls._validate_channel(device_type, channel)
+            if data[1] & 0x3F:
+                raise ValueError(
+                    "%s absolute command DB2 contains reserved bits: 0x%02X" %
+                    (cls.eep_string, data[1]))
+            if data[2] != 0:
+                raise ValueError("%s absolute command DB1 must be 0x00" % cls.eep_string)
+            return cls(device_type=device_type, command=command, channel=channel,
+                       dim_value=(data[0] << 2) | (data[1] >> 6), raw_data=data)
+        if command in (Free3F7FCommand.DIM_UP, Free3F7FCommand.DIM_DOWN,
+                       Free3F7FCommand.DIM_STOP):
+            if data[2] != 0:
+                raise ValueError("%s relative command DB1 must be 0x00" % cls.eep_string)
+            cls._validate_mask(device_type, data[1])
+            return cls(device_type=device_type, command=command, dim_speed=data[0],
+                       channel_mask=data[1], raw_data=data)
+        raise ValueError(
+            "%s field 'command' value 0x%02X is unknown; valid values are 0x0E, 0x0F, 0x10..0x13, 0x30..0x32" %
+            (cls.eep_string, command))
+
+    def encode_message(self, address):
+        device_type = self._normalize_device_type(self.device_type)
+        command = self.command
+        if isinstance(command, IntEnum):
+            command = int(command)
+        if isinstance(command, bool) or not isinstance(command, int):
+            raise TypeError("%s field 'command' must be an integer" % self.eep_string)
+        if command == 0x87:
+            data = self.TEACH_IN
+        elif command == 0x86:
+            data = self.CONFIRMATION
+        elif command == Free3F7FCommand.CONFIRMATION:
+            if self.confirmation_request != 0x02:
+                raise ValueError("%s confirmation request field must be 0x02" % self.eep_string)
+            data = bytes((0, 0, 0x02, 0x0E))
+        elif 0x10 <= command <= 0x13:
+            self._validate_channel(device_type, self.channel)
+            expected = 0x10 + self.channel
+            if command != expected:
+                raise ValueError("%s command 0x%02X does not match channel %d" %
+                                 (self.eep_string, command, self.channel))
+            self._validate_dim_value(self.dim_value)
+            data = bytes((self.dim_value >> 2, (self.dim_value & 0x03) << 6, 0, command))
+        elif command in (0x30, 0x31, 0x32):
+            if isinstance(self.dim_speed, bool) or not isinstance(self.dim_speed, int) or not 0 <= self.dim_speed <= 255:
+                raise ValueError("%s field 'dim_speed' must be in range 0..255" % self.eep_string)
+            self._validate_mask(device_type, self.channel_mask)
+            data = bytes((self.dim_speed, self.channel_mask, 0, command))
+        else:
+            raise ValueError("%s field 'command' value 0x%02X is unknown and not encodable" %
+                             (self.eep_string, command))
+        return Regular4BSMessage(address, 0, data, True)
+
+    def __init__(self, device_type=Free3F7FDeviceType.FRGBW, command=Free3F7FCommand.ABSOLUTE_CHANNEL_0,
+                 channel=0, dim_value=0, dim_speed=0, channel_mask=1, confirmation_request=2,
+                 message_type="data", raw_data=None, **values):
+        self.device_type = self._normalize_device_type(device_type)
+        self.command = command
+        self.channel = channel
+        self.dim_value = dim_value
+        self.dim_speed = dim_speed
+        self.channel_mask = channel_mask
+        self.confirmation_request = confirmation_request
+        self.message_type = message_type
+        self.raw_data = bytes(raw_data) if raw_data is not None else None
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    def to_esp3_frame(self, address, destination):
+        """Build an addressed native ESP3 RADIO_ERP1 frame for this telegram."""
+        from .radio import RadioTelegram, TelegramDirection
+        from .esp3_frame import ESP3Frame, ESP3PacketType
+        message = self.encode_message(address)
+        telegram = RadioTelegram(
+            rorg=0xA5, payload=message.data, sender=message.address,
+            status=message.status, direction=TelegramDirection.OUTGOING,
+            destination=bytes(destination), subtelegram_count=3,
+            rssi_dbm=-255, security_level=0)
+        packet = telegram.to_esp3_packet(lambda data, optional: ESP3Frame(
+            ESP3PacketType.RADIO_ERP1, bytes(data), bytes(optional)))
+        return packet
 
 
 # ======================================

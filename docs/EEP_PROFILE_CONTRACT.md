@@ -57,3 +57,20 @@ CMD 0x7 responses can be consumed through the public
 `D2_01MeasurementUnit` and `D2_01Measurement` types. Reserved unit codes are
 rejected. The wire value is not scaled by the EEP; the helper only provides an
 explicit normalized view (energy in Wh, power in W).
+
+## H7-3F-7F free RGBW/WWKW profile
+
+`H7-3F-7F` is the library name for Eltako's free `07-3F-7F` profile. The
+manufacturer describes it as ORG `0x07` with four DB3..DB0 bytes, so it uses
+`Regular4BSMessage` and is not a D2 VLD profile. `Free3F7FDeviceType.FRGBW`
+supports red, green, blue and white; `Free3F7FDeviceType.FWWKW` supports warm
+white and cold white. Absolute channel commands use 10-bit values `0..1023`;
+relative commands use `Free3F7FChannel` masks and an explicit speed byte.
+The capability contract reports the wire transport as `ESP2`/ORG `0x07` and
+sets `native_esp3=true` because the same four-byte payload can be wrapped in
+an addressed native ESP3 RADIO_ERP1 frame.
+
+`build_teach_in_message(..., "H7-3F-7F")` produces `FF F8 0D 87`, and
+`build_teach_in_confirmation_message(..., "H7-3F-7F")` produces
+`FF F8 0D 86`. The profile's `to_esp3_frame(address, destination)` method
+creates an addressed native RADIO_ERP1 frame with RORG `0xA5`.

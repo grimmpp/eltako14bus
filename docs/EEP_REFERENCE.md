@@ -2,7 +2,7 @@
 
 This page lists every EEP profile currently registered by
 `eltakobus.eep.EEP`. The list is based on the runtime registry in
-`eep.py` and currently contains 71 profiles. Names use the standard
+`eep.py` and currently contains 72 profiles. Names use the standard
 `RORG-FUNC-TYPE` notation.
 
 The metadata is also available to applications:
@@ -109,6 +109,7 @@ single outgoing radio organization.
 |---|---|---:|---|
 | G5-3F-7F | Shutter status | n/a | `state` 0…255; `time` 0…65,535 s; `direction` 0…255 |
 | H5-3F-7F | Shutter command | 07 | `time` 0…6,553.5 s; `command` 0…255; `learn_button`, `send_time_in_seconds` 0…1 |
+| H7-3F-7F | Free RGBW/WWKW controller | 07 | FRGBW channels red/green/blue/white or FWWKW warm-white/cold-white; absolute dim value 0…1023; relative channel masks 0x01…0x0F |
 | M5-38-08 | Eltako switching command | 05 | `state` 0…1 |
 
 ## D2 VLD profiles

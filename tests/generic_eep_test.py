@@ -17,7 +17,9 @@ class TestEEPs(unittest.TestCase):
         return sorted(set([s.__name__.upper().replace('_','-') for s in subclasses if len(s.__name__) == 8 and s.__name__.count('_') == 2]))
 
 
-    NOT_SUPPORTED_EEPS = ['A5-09-0C', 'A5-38-08']
+    # These profiles require protocol-specific constructor values and cannot
+    # be exercised with the generic command=1/zero-value smoke constructor.
+    NOT_SUPPORTED_EEPS = ['A5-09-0C', 'A5-38-08', 'H7-3F-7F']
 
 
     def test_auto_gen_of_eep(self):

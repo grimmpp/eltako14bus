@@ -2,14 +2,15 @@
 
 import unittest
 
-from eltakobus.eep import A5_10_06, A5_10_12, A5_38_08, H5_3F_7F
+from eltakobus.eep import A5_10_06, A5_10_12, A5_38_08, H5_3F_7F, H7_3F_7F
 from eltakobus.teach_in import (
+    build_teach_in_confirmation_message,
     build_teach_in_message,
     get_teach_in_payload,
+    supports_teach_in_button,
     teach_in_button_eep_names,
     teach_in_devices,
     teach_in_profiles_for_device,
-    supports_teach_in_button,
 )
 
 
@@ -23,6 +24,7 @@ class TeachInTest(unittest.TestCase):
             A5_10_12: bytes.fromhex("40 90 0D 80"),
             A5_38_08: bytes.fromhex("E0 40 0D 80"),
             H5_3F_7F: bytes.fromhex("FF F8 0D 80"),
+            H7_3F_7F: bytes.fromhex("FF F8 0D 87"),
         }
         for profile, payload in expected.items():
             with self.subTest(profile=profile.eep_string):
@@ -36,6 +38,10 @@ class TeachInTest(unittest.TestCase):
         self.assertTrue(message.outgoing)
         self.assertEqual(0x80, message.status)
         self.assertEqual(bytes.fromhex("E0 40 0D 80"), message.data)
+
+    def test_free_rgbw_confirmation_message_is_available(self):
+        message = build_teach_in_confirmation_message(bytes.fromhex("01020304"), "H7-3F-7F")
+        self.assertEqual(bytes.fromhex("FF F8 0D 86"), message.data)
 
     def test_unknown_profiles_are_safe(self):
         """Unknown or non-teachable profiles do not get guessed payloads."""

@@ -221,6 +221,14 @@ DEVICE_CATALOG: list[dict] = [
      'platform': 'light', 'eep': 'M5-38-08', 'sender_eep': 'A5-38-08',
      'pct14_function_group': 2, 'pct14_key_function': 51, 'address_count': 4, 'bus_device': True},
 
+    # free RGBW/WWKW colour-channel profile
+    {'hw_type': 'FRGBW14', 'brand': 'ELTAKO', 'description': 'RGBW dimmer (free 10-bit profile)',
+     'platform': 'light', 'eep': 'H7-3F-7F', 'sender_eep': 'H7-3F-7F', 'address_count': 4},
+    {'hw_type': 'FRGBW71L', 'brand': 'ELTAKO', 'description': 'RGBW dimmer (free 10-bit profile)',
+     'platform': 'light', 'eep': 'H7-3F-7F', 'sender_eep': 'H7-3F-7F', 'address_count': 4},
+    {'hw_type': 'FWWKW71L', 'brand': 'ELTAKO', 'description': 'Warm-white/cold-white dimmer (free 10-bit profile)',
+     'platform': 'light', 'eep': 'H7-3F-7F', 'sender_eep': 'H7-3F-7F', 'address_count': 2},
+
     # covers (bus)
     {'hw_type': 'FSB14', 'brand': 'ELTAKO', 'description': 'Cover',
      'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F',
