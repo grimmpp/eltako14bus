@@ -37,6 +37,7 @@ class ESP3TCPTransport:
         parser: Optional[ESP3FrameParser] = None,
         metrics: Optional[TransportMetrics] = None,
         receive_queue_size: int = 0,
+        overflow_policy: str = "drop_newest",
         open_connection_factory: Optional[Callable[[str, int], Awaitable[Any]]] = None,
     ) -> None:
         if not isinstance(host, str) or not host:
@@ -48,6 +49,8 @@ class ESP3TCPTransport:
         if (isinstance(receive_queue_size, bool) or
                 not isinstance(receive_queue_size, int) or receive_queue_size < 0):
             raise ValueError("receive_queue_size must be a non-negative integer")
+        if overflow_policy not in ("drop_newest",):
+            raise ValueError("overflow_policy must be 'drop_newest'")
         self.host = host
         self.port = port
         self.reconnect = reconnect
@@ -58,6 +61,7 @@ class ESP3TCPTransport:
         self.metrics = metrics
         self._open_connection = open_connection_factory or asyncio.open_connection
         self.receive_queue_size = receive_queue_size
+        self.overflow_policy = overflow_policy
         self.received: asyncio.Queue[ESP3Frame] = asyncio.Queue(maxsize=receive_queue_size)
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
@@ -134,7 +138,10 @@ class ESP3TCPTransport:
                     if not chunk:
                         raise ConnectionError("ESP3 TCP peer closed the connection")
                     for frame in self.parser.feed(chunk):
-                        await self.received.put(frame)
+                        try:
+                            self.received.put_nowait(frame)
+                        except asyncio.QueueFull:
+                            self.log.warning("Dropping ESP3 frame because receive queue is full")
                         if self.metrics is not None:
                             self.metrics.record_message("received")
                     for error in self.parser.pop_errors():

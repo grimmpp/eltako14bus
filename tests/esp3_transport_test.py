@@ -2,6 +2,11 @@ import asyncio
 
 from eltakobus.esp3_frame import ESP3Frame
 from eltakobus.esp3_serial import ESP3SerialInterface, ESP3TCPInterface
+from eltakobus.esp3_transport import (
+    ESP3CommandError,
+    ESP3FrameTransport,
+    ESP3TransportError,
+)
 from eltakobus.message import RPSMessage
 
 
@@ -23,3 +28,10 @@ def test_native_transport_send_converts_legacy_rps_without_enocean():
     assert isinstance(frame, ESP3Frame)
     assert frame.data == bytes.fromhex("f6 70 ff 01 02 03 30")
     transport.stop()
+
+
+def test_native_esp3_transport_contract_is_public():
+    assert issubclass(ESP3TransportError, RuntimeError)
+    error = ESP3CommandError(0x03, 0x04)
+    assert (error.command, error.return_code) == (0x03, 0x04)
+    assert ESP3FrameTransport is not None

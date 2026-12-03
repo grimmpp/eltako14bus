@@ -18,11 +18,9 @@ from typing import Callable
 from .esp3 import ESP3MessageAdapter
 from .esp3_frame import ESP3Frame, ESP3FrameParser, ESP3PacketType
 from .esp3_packet import ESP3Response, decode_esp3_packet
+from .esp3_transport import ESP3CommandError, ESP3TransportError
 from .message import ESP2Message, VLDMessage
-
-
-class ESP3TransportError(RuntimeError):
-    """A native ESP3 transport could not send or receive a frame."""
+from .transport_metrics import TransportMetrics
 
 
 class _ESP3ThreadTransport:
@@ -35,12 +33,22 @@ class _ESP3ThreadTransport:
         reconnection_timeout: float = 10.0,
         esp2_translation_enabled: bool = True,
         receive_queue_size: int = 0,
+        raw_queue_size: int | None = None,
+        packet_queue_size: int | None = None,
+        response_queue_size: int = 0,
+        metrics: TransportMetrics | None = None,
     ) -> None:
         if reconnection_timeout < 0:
             raise ValueError("reconnection_timeout must be non-negative")
         if receive_queue_size < 0:
             raise ValueError("receive_queue_size must be non-negative")
+        for name, value in (("raw_queue_size", raw_queue_size),
+                            ("packet_queue_size", packet_queue_size),
+                            ("response_queue_size", response_queue_size)):
+            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                raise ValueError(f"{name} must be a non-negative integer")
         self._callback = callback
+        self.metrics = metrics
         self.log = logger or logging.getLogger("eltakobus.esp3_transport")
         self._auto_reconnect = auto_reconnect
         self._reconnection_timeout = float(reconnection_timeout)
@@ -49,8 +57,8 @@ class _ESP3ThreadTransport:
         self._reconnect_flag = threading.Event()
         self.is_serial_connected = threading.Event()
         self.status_changed_handler = None
-        self.receive = queue.Queue(maxsize=receive_queue_size)
-        self.received_packets = queue.Queue(maxsize=receive_queue_size)
+        self.receive = queue.Queue(maxsize=packet_queue_size if packet_queue_size is not None else receive_queue_size)
+        self.received_packets = queue.Queue(maxsize=raw_queue_size if raw_queue_size is not None else receive_queue_size)
         self._transmit: queue.Queue[ESP3Frame] = queue.Queue()
         self._parser = ESP3FrameParser()
         self._adapter = ESP3MessageAdapter(logger=self.log)
@@ -58,7 +66,8 @@ class _ESP3ThreadTransport:
         self.daemon = True
         self._io = None
         self._write_lock = threading.Lock()
-        self._response_queue: queue.Queue[ESP3Response] = queue.Queue()
+        self._response_queue: queue.Queue[ESP3Response] = queue.Queue(maxsize=response_queue_size)
+        self._command_lock = asyncio.Lock()
         self._base_id: bytes | None = None
 
     @property
@@ -133,25 +142,36 @@ class _ESP3ThreadTransport:
         if self._thread is None or not self._thread.is_alive():
             self.start()
         self._transmit.put(frame)
+        if self.metrics is not None:
+            self.metrics.record_message("sent")
         return True
 
     async def send_common_command(self, command: int, data: bytes = b"", timeout: float = 1.0):
+        if isinstance(command, bool) or not isinstance(command, int) or not 0 <= command <= 0xFF:
+            raise ValueError(f"ESP3 common command must be an integer in range 0..255: {command!r}")
+        if timeout <= 0:
+            raise ValueError("ESP3 common command timeout must be positive")
         frame = ESP3Frame(ESP3PacketType.COMMON_COMMAND, bytes((command,)) + bytes(data))
-        await self.send(frame)
-        deadline = time.monotonic() + timeout
-        while True:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise TimeoutError("ESP3 common command 0x%02X timed out" % command)
-            try:
-                response = self._response_queue.get(timeout=min(remaining, 0.1))
-            except queue.Empty:
-                continue
-            if not response.successful:
-                raise ESP3TransportError(
-                    "ESP3 common command 0x%02X failed with return code 0x%02X" %
-                    (command, response.return_code))
-            return response
+        async with self._command_lock:
+            while True:
+                try:
+                    self._response_queue.get_nowait()
+                except queue.Empty:
+                    break
+            await self.send(frame)
+            deadline = time.monotonic() + timeout
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("ESP3 common command 0x%02X timed out" % command)
+                try:
+                    response = self._response_queue.get_nowait()
+                except queue.Empty:
+                    await asyncio.sleep(min(remaining, 0.01))
+                    continue
+                if not response.successful:
+                    raise ESP3CommandError(command, response.return_code)
+                return response
 
     async def send_base_id_request(self):
         response = await self.send_common_command(0x08)
@@ -177,9 +197,17 @@ class _ESP3ThreadTransport:
         except Exception as exc:
             self.log.warning("Ignoring malformed ESP3 packet: %s", exc)
             return
-        self.received_packets.put(packet)
+        if self.metrics is not None:
+            self.metrics.record_message("received")
+        try:
+            self.received_packets.put_nowait(packet)
+        except queue.Full:
+            self.log.warning("Dropping raw ESP3 packet because packet queue is full")
         if isinstance(packet, ESP3Response):
-            self._response_queue.put(packet)
+            try:
+                self._response_queue.put_nowait(packet)
+            except queue.Full:
+                self.log.error("Dropping ESP3 response because response queue is full")
         message = packet
         if self.esp2_translation_enabled:
             message = self._adapter.convert_esp3_to_esp2(packet)
@@ -228,6 +256,8 @@ class _ESP3ThreadTransport:
                 if self._io is None:
                     self._open_io()
                     self.is_serial_connected.set()
+                    if self.metrics is not None:
+                        self.metrics.record_connection(True)
                     self._fire_status_change_handler(True)
                 while True:
                     try:
@@ -241,8 +271,12 @@ class _ESP3ThreadTransport:
                         self._handle_frame(frame)
                     for error in self._parser.pop_errors():
                         self.log.warning("Discarded malformed ESP3 frame: %s", error)
+                else:
+                    self._stop_flag.wait(0.01)
             except (OSError, IOError, EOFError, ESP3TransportError) as exc:
                 self.is_serial_connected.clear()
+                if self.metrics is not None:
+                    self.metrics.record_connection(False, reason=str(exc))
                 self._fire_status_change_handler(False)
                 self._close_io()
                 if not self._auto_reconnect:
@@ -250,6 +284,8 @@ class _ESP3ThreadTransport:
                 self.log.warning("ESP3 connection lost: %s", exc)
                 self._stop_flag.wait(self._reconnection_timeout)
         self.is_serial_connected.clear()
+        if self.metrics is not None:
+            self.metrics.record_connection(False, reason="stopped")
         self._close_io()
         self._fire_status_change_handler(False)
 

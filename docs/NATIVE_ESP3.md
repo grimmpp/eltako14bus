@@ -1,5 +1,23 @@
 # Native ESP3 radio telegrams
 
+## Native transports
+
+The asynchronous `ESP3TCPTransport` and the thread-compatible
+`ESP3SerialInterface`/`ESP3TCPInterface` share the public frame vocabulary
+from `eltakobus.esp3_transport`. Applications may use
+`ESP3FrameTransport` for async dispatchers and catch `ESP3TransportError`
+without depending on a concrete transport module.
+
+Incoming frame queues are non-blocking at the I/O boundary. A configured full
+queue uses the explicit `drop_newest` policy so the reader can continue
+framing and reconnecting; a zero queue size retains the historical unbounded
+behavior. Thread transports additionally accept separate `raw_queue_size`,
+`packet_queue_size` and `response_queue_size` limits. Common commands are
+serialized per transport, preventing concurrent callers from consuming one
+another's response. ESP3 itself has no transaction identifier, so a timed-out
+command should be treated as a failed session and callers should reconnect
+before issuing a dependent command.
+
 `RadioTelegram` is the dependency-free, immutable representation of an ESP3
 `RADIO_ERP1` telegram. It preserves information that cannot fit into the
 library's fixed-size ESP2 message format, especially VLD payloads and ESP3

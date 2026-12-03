@@ -35,9 +35,9 @@ Compatibility re-export modules may remain longer when removing them would
 break established integrations. Security boundaries and wire-format behavior
 are not silently weakened for compatibility.
 
-## 2.0.0 release gate
+## Current release gate
 
-Before tagging `2.0.0`, CI must pass the full supported Python matrix,
+Before tagging a release, CI must pass the full supported Python matrix,
 static-quality checks, compile checks, SBOM/license validation, conformance
 vectors, package build and `twine check`. A release candidate is not promoted
 until the isolated build and at least one real gateway acceptance report are

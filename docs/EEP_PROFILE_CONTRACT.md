@@ -20,8 +20,11 @@ same canonical tuple, optionally filtered by identifier. The older
 
 Every public profile exposes `default_values()` and `metadata.default_values`,
 as well as `capabilities()` with EEP identifier, RORG, decode/encode support,
-transport, payload lengths, defaults and field metadata. Field ranges and enum
-values are available through `metadata.fields`.
+transport, payload lengths, defaults, channel ranges, reserved values,
+deprecation/reference information and field metadata. Field ranges and enum
+values are available through `metadata.fields`. Capability dictionaries are
+JSON-safe and deterministic; command mappings use string keys after JSON
+normalization.
 
 ## D2-01 actuator profiles
 

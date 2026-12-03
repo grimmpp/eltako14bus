@@ -2,6 +2,23 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.4 — 2026-12-03
+
+- Added the shared public `ESP3FrameTransport` protocol and canonical
+  `ESP3TransportError`/`ESP3CommandError` types for native ESP3 integrations.
+- Added explicit raw, semantic and response queue limits to threaded ESP3
+  transports; full queues now drop without blocking the I/O reader.
+- Serialized threaded ESP3 common-command transactions and added validation
+  for command IDs and timeouts.
+- Added optional `TransportMetrics` collection to native ESP3 serial/TCP
+  interfaces and enriched D2-01 capability metadata with channel ranges,
+  reserved values and specification references.
+- Corrected D2-01-0D, -0F and -12 capability advertisements so non-metering
+  profiles no longer expose measurement commands or fields.
+
+This patch contains no Home Assistant-specific workaround and preserves the
+existing ESP2 API.
+
 ## 2.0.3 — 2026-12-03
 
 - Added the public `D2_01MeasurementUnit` and `D2_01Measurement` API for validated

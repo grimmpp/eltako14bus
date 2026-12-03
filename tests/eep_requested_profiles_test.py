@@ -194,6 +194,7 @@ class TestRequestedD2Profiles(unittest.TestCase):
                 "supports_measurement", "supports_power_measurement",
                 "supports_energy_measurement", "channel_count", "supported_measurement_units")))
         self.assertEqual(2, D2_01_12.capabilities()["channel_count"])
+        self.assertEqual([0, 1], D2_01_12.capabilities()["valid_channel_range"])
 
     def test_nodon_single_channel_variants_reuse_d201_layout_without_metering(self):
         """NodOn 1-channel variants accept output/status, not meter commands."""
@@ -207,6 +208,10 @@ class TestRequestedD2Profiles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 profile(command=profile.MEASUREMENT_QUERY,
                         channel=0).encode_message(bytes(4))
+            capabilities = profile.capabilities()
+            self.assertEqual(["1", "3", "4"], sorted(capabilities["commands"]))
+            self.assertEqual([1, 3], capabilities["encodable_commands"])
+            self.assertNotIn("measurement_unit", [field["name"] for field in capabilities["fields"]])
 
     def test_nodon_two_channel_variant_allows_channel_one(self):
         """NodOn D2-01-12 exposes two output channels and no metering."""

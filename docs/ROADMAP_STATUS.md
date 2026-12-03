@@ -23,13 +23,11 @@ The current development line contains the following completed milestones:
   validation;
 - deterministic ESP2 message classification without decoder probing.
 
-The previous validation baseline was `322 passed, 2 skipped, 319 subtests
-passed`. The current suite reports `357 passed, 2 skipped, 353 subtests
-passed`, including deterministic message-classification coverage, native ESP3
-compatibility and package metadata checks. Compilation, EEP/catalog validation,
-the isolated wheel/source build and `twine check` pass locally. The stable
-package version is `2.0.1`; real-gateway acceptance remains an operational
-follow-up.
+The current suite reports `373 passed, 2 skipped, 440 subtests passed`,
+including the native ESP3 transport and D2-01 capability regression tests.
+Compilation and `git diff --check` pass locally. The latest published package
+is `2.0.3`; the current changes are unreleased until the full release gate is
+run. Real-gateway acceptance remains an operational follow-up.
 
 ## Latest completed iteration
 
@@ -119,6 +117,9 @@ The current milestone round is split into disjoint tasks:
 28. Added Ruff/mypy CI configuration, message-classification fuzz coverage,
     reproducible protocol benchmarks, a public API/deprecation policy and a
     separate 2.0.0 release-readiness checklist.
+29. Added a shared native ESP3 frame-transport protocol and canonical error,
+   non-blocking queue overflow handling, serialized threaded common commands,
+   optional serial transport metrics, and profile-accurate D2-01 capabilities.
 
 The refactoring checkpoint confirmed that these additions remain additive,
 dependency-free and outside Home Assistant. Its concrete boundaries,
@@ -173,7 +174,8 @@ application confirmation and are validated using replay/fake transports first.
 - further independently reviewed official EEP vectors beyond the current
   D2-00-01 and D2-01-0E coverage;
 - EEP metadata/reference generation and device-catalog variant validation;
-- static typing, linting and dependency/license policy checks beyond SBOM shape;
+- full-core static typing and linting (CI currently checks only selected core
+  modules); dependency/license policy checks beyond SBOM shape;
 - documented performance baselines on target environments;
 - hardware-backed serial reconnect acceptance testing remains open; callback-
   safe requests are complete for the serial and TCP transports.

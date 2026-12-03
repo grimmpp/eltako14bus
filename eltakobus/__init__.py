@@ -14,6 +14,7 @@ from .vld import *
 from .esp3_frame import *
 from .esp2_frame import *
 from .esp3_packet import *
+from .esp3_transport import *
 from .esp3_dispatcher import *
 from .esp3_tcp import *
 from .eep_schema import *

@@ -263,6 +263,10 @@ class EEP:
             "transport": transport,
             "payload_lengths": list(cls.PAYLOAD_LENGTHS),
             "default_values": defaults,
+            "valid_channel_range": getattr(cls, "VALID_CHANNEL_RANGE", None),
+            "reserved_values": getattr(cls, "RESERVED_VALUES", {}),
+            "deprecation": getattr(cls, "DEPRECATION", None),
+            "spec_reference": getattr(cls, "SPEC_REFERENCE", None),
         })
         if hasattr(cls, "COMMANDS"):
             result["commands"] = dict(cls.COMMANDS)
@@ -3106,6 +3110,9 @@ class D2_01_0E(EEP):
     PAYLOAD_LENGTHS = (2, 3, 6)
     TRANSPORT = "ESP3"
     ENCODABLE = True
+    VALID_CHANNEL_RANGE = (0, 31)
+    RESERVED_VALUES = {"measurement_unit": [5, 6, 7]}
+    SPEC_REFERENCE = "EnOcean Equipment Profile D2-01"
 
     @staticmethod
     def _command(data):
@@ -3296,6 +3303,27 @@ class _D2_01_NoMetering(D2_01_0E):
     supports_power_measurement = False
     supports_energy_measurement = False
     supported_measurement_units = ()
+    metadata = D2_01_0E.metadata._replace(
+        name="Electronic switch without energy measurement",
+        description="D2-01 VLD actuator commands and responses without metering.",
+        fields=tuple(field for field in D2_01_0E.metadata.fields
+                     if field.name not in ("measurement_unit", "measurement_value")),
+    )
+    COMMANDS = {
+        D2_01_0E.SET_OUTPUT: "set output",
+        D2_01_0E.STATUS_QUERY: "status query",
+        D2_01_0E.STATUS_RESPONSE: "status response (decode-only)",
+    }
+    ENCODABLE_COMMANDS = (D2_01_0E.SET_OUTPUT, D2_01_0E.STATUS_QUERY)
+    DEFAULT_VALUES = {
+        "command": D2_01_0E.SET_OUTPUT,
+        "channel": 0,
+        "output_value": 0,
+        "dim_value": 0,
+        "local_control": False,
+    }
+    VALID_CHANNEL_RANGE = (0, 0)
+    RESERVED_VALUES = {}
 
     @classmethod
     def decode_message(cls, msg):
@@ -3334,6 +3362,7 @@ class D2_01_12(_D2_01_NoMetering):
     """NodOn two-channel slot-in/in-wall actuator without metering."""
     max_channel = 1
     channel_count = 2
+    VALID_CHANNEL_RANGE = (0, 1)
 
 
 class D2_06_01(EEP):
