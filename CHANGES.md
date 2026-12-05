@@ -9,6 +9,15 @@ This project adheres to [Semantic Versioning](http://semver.org/).
   conversion.
 - Added explicit `gfvs_eep` catalog metadata so FJ62 status (`G5`), runtime
   sender (`H5`) and GFVS teach-in/control (`A5`) profiles remain distinct.
+- Documented that ELTAKO's FJ62 GFVS telegram is encoded as ORG `0x07`
+  (4BS) and transported as ESP3 RADIO_ERP1 RORG `0xA5`; it is not a D2/VLD
+  profile and is not aliased to the H5 runtime profile.
+- Added exact conformance vectors for seconds and 100-ms runtime modes,
+  GFVS learn-mode flags, reserved-bit rejection, malformed payloads, invalid
+  addresses and native ESP3 destination handling.
+- The full automated suite passes with `388 passed, 2 skipped`; the two skips
+  are intentional real-serial-hardware tests and require
+  `ELTAKO_SERIAL_HARDWARE_TEST=1`.
 
 This patch contains no Home Assistant-specific workaround and preserves the
 existing ESP2, ESP3 and EEP APIs.
