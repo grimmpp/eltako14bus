@@ -74,3 +74,17 @@ an addressed native ESP3 RADIO_ERP1 frame.
 `build_teach_in_confirmation_message(..., "H7-3F-7F")` produces
 `FF F8 0D 86`. The profile's `to_esp3_frame(address, destination)` method
 creates an addressed native RADIO_ERP1 frame with RORG `0xA5`.
+
+## A5-3F-7F FJ62/FJ62NP GFVS profile
+
+`A5-3F-7F` is the FJ62/FJ62NP GFVS control profile. ELTAKO documents it as
+an ORG `0x07`/4BS payload, separate from the actuator's `H5-3F-7F` runtime
+sender profile and `G5-3F-7F` status profile. DB3/DB2 carry either seconds or
+100-ms runtime, DB1 is `STOP` (`0x00`), `UP` (`0x01`) or `DOWN` (`0x02`), and
+DB0 contains learn, block, time-base and GFVS-learn flags.
+
+`A5_3F_7F` exposes typed `FJ62Command` values, validates the documented
+ranges and reserved bits, and provides `to_esp3_frame(address, destination)`.
+`build_gfvs_teach_in_message(address)` produces the exact `FF F8 0D 80`
+4BS teach-in telegram. The FJ62 manual describes the actuator's resulting
+confirmation as a G5 status telegram rather than a second A5 teach-in payload.

@@ -2657,6 +2657,173 @@ class H5_3F_7F(_EltakoShutterCommand):
     """Eltako Shutter Command"""
 
 
+class FJ62Command(IntEnum):
+    """FJ62 GFVS command values in A5-3F-7F DB1."""
+
+    STOP = 0x00
+    UP = 0x01
+    DOWN = 0x02
+
+
+class A5_3F_7F(EEP):
+    """FJ62/FJ62NP GFVS shutter control profile ``A5-3F-7F``.
+
+    ELTAKO documents this manufacturer-specific use of the universal A5
+    profile as an ORG ``0x07`` (4BS) telegram.  The payload is DB3..DB0:
+
+    * DB3/DB2: runtime in 100 ms units when DB0 bit 1 is set; otherwise DB2
+      contains a runtime in seconds (1..255) and DB3 is zero;
+    * DB1: ``0x00`` stop, ``0x01`` up, ``0x02`` down;
+    * DB0 bit 5: GFVS learn-mode request, bit 3: learn button, bit 2:
+      actuator/button lock, bit 1: 100-ms runtime mode.
+
+    The documented GFVS teach-in payload is ``FF F8 0D 80``.  The official
+    device manual describes the resulting actuator confirmation as a short
+    down/stop status telegram (G5-3F-7F); it does not define a separate A5
+    confirmation payload.
+    """
+
+    metadata = EEPMetadata("", "FJ62 GFVS shutter control",
+        "ELTAKO FJ62/FJ62NP direct GFVS travel command with runtime.", 0x07, (
+        EEPFieldMetadata("time", "Requested travel time.", "s", (0, 6553.5), data_type="number"),
+        EEPFieldMetadata("command", "DB1 shutter command.", data_type="enum",
+                         values={0: "stop", 1: "up", 2: "down"}),
+        EEPFieldMetadata("learn_button", "DB0 learn-button bit.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("block", "DB0 actuator/button lock bit.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("gfvs_learn", "DB0 GFVS learn-mode request bit.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("send_time_in_seconds", "Use DB2 seconds instead of DB3/DB2 100-ms units.",
+                         data_type="boolean", value_range=(0, 1)),
+    ))
+    ORG = 0x07
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    native_esp3 = True
+    ENCODABLE = True
+    SPEC_REFERENCE = "ELTAKO Gesamtkatalog 2021, T-14/T-15; FJ62NP manual"
+    TEACH_IN = bytes.fromhex("FF F8 0D 80")
+    GFVS_LEARN_MODE_UNLOCK = bytes.fromhex("00 00 00 28")
+    DEFAULT_VALUES = {
+        "time": 0,
+        "command": FJ62Command.STOP,
+        "learn_button": 1,
+        "block": 0,
+        "gfvs_learn": 0,
+        "send_time_in_seconds": True,
+    }
+
+    @classmethod
+    def _data(cls, msg):
+        if getattr(msg, "org", None) != cls.ORG:
+            raise WrongOrgError("%s expects ORG 0x07 (4BS), not %r" % (cls.eep_string, getattr(msg, "org", None)))
+        data = bytes(getattr(msg, "data", b""))
+        if len(data) != 4:
+            raise ValueError("%s payload length %d is invalid; expected exactly 4 bytes" % (cls.eep_string, len(data)))
+        return data
+
+    @staticmethod
+    def _bit(value, mask):
+        return 1 if value & mask else 0
+
+    @classmethod
+    def _validate_command(cls, command):
+        if isinstance(command, IntEnum):
+            command = int(command)
+        if isinstance(command, bool) or not isinstance(command, int):
+            raise TypeError("%s field 'command' must be an integer" % cls.eep_string)
+        if command not in (0, 1, 2):
+            raise ValueError("%s field 'command' value 0x%02X is invalid; valid values are 0x00, 0x01, 0x02" %
+                             (cls.eep_string, command))
+        return command
+
+    @classmethod
+    def _validate_flag(cls, name, value):
+        if isinstance(value, bool):
+            return int(value)
+        if value not in (0, 1):
+            raise ValueError("%s field '%s' value %r must be 0 or 1" % (cls.eep_string, name, value))
+        return value
+
+    @classmethod
+    def decode_message(cls, msg):
+        data = cls._data(msg)
+        if data == cls.TEACH_IN:
+            return cls(message_type="teach_in", raw_data=data)
+        if data == cls.GFVS_LEARN_MODE_UNLOCK:
+            return cls(message_type="gfvs_unlock", raw_data=data)
+        # Defined DB0 bits are 5 (GFVS), 3 (learn), 2 (block), and 1 (time
+        # base). Bits 7, 6, 4 and 0 are reserved by the catalog description.
+        if data[3] & 0xD1:
+            raise ValueError("%s DB0 contains unsupported/reserved bits: 0x%02X" % (cls.eep_string, data[3]))
+        command = cls._validate_command(data[2])
+        seconds_mode = not (data[3] & 0x02)
+        if seconds_mode:
+            if data[0] != 0:
+                raise ValueError("%s seconds-mode DB3 must be 0x00, got 0x%02X" % (cls.eep_string, data[0]))
+            time = data[1]
+        else:
+            time = ((data[0] << 8) | data[1]) / 10.0
+        return cls(time=time, command=command,
+                   learn_button=cls._bit(data[3], 0x08),
+                   block=cls._bit(data[3], 0x04),
+                   gfvs_learn=cls._bit(data[3], 0x20),
+                   send_time_in_seconds=seconds_mode, raw_data=data)
+
+    def encode_message(self, address):
+        if self.message_type == "teach_in":
+            data = self.TEACH_IN
+        elif self.message_type == "gfvs_unlock":
+            data = self.GFVS_LEARN_MODE_UNLOCK
+        else:
+            command = self._validate_command(self.command)
+            learn_button = self._validate_flag("learn_button", self.learn_button)
+            block = self._validate_flag("block", self.block)
+            gfvs_learn = self._validate_flag("gfvs_learn", self.gfvs_learn)
+            if self.send_time_in_seconds:
+                if isinstance(self.time, bool) or not isinstance(self.time, int):
+                    raise ValueError("%s field 'time' must be an integer in seconds" % self.eep_string)
+                if not 0 <= self.time <= 255:
+                    raise ValueError("%s field 'time' value %r is outside the valid range 0..255 seconds" %
+                                     (self.eep_string, self.time))
+                db3, db2 = 0, self.time
+            else:
+                if isinstance(self.time, bool) or not isinstance(self.time, (int, float)):
+                    raise ValueError("%s field 'time' must be numeric seconds" % self.eep_string)
+                time_100ms = round(self.time * 10)
+                if not 0 <= time_100ms <= 0xFFFF:
+                    raise ValueError("%s field 'time' value %r is outside the valid range 0..6553.5 seconds" %
+                                     (self.eep_string, self.time))
+                db3, db2 = time_100ms >> 8, time_100ms & 0xFF
+            db0 = (learn_button << 3) | (block << 2) | (0 if self.send_time_in_seconds else 0x02) | (gfvs_learn << 5)
+            data = bytes((db3, db2, command, db0))
+        return Regular4BSMessage(address, 0x00, data, True)
+
+    def __init__(self, time=0, command=FJ62Command.STOP, learn_button=1,
+                 block=0, gfvs_learn=0, send_time_in_seconds=True,
+                 message_type="data", raw_data=None):
+        self.time = time
+        self.command = command
+        self.learn_button = learn_button
+        self.block = block
+        self.gfvs_learn = gfvs_learn
+        self.send_time_in_seconds = send_time_in_seconds
+        self.message_type = message_type
+        self.raw_data = bytes(raw_data) if raw_data is not None else None
+
+    def to_esp3_frame(self, address, destination):
+        """Build an addressed native ESP3 RADIO_ERP1 frame."""
+        from .esp3_frame import ESP3Frame, ESP3PacketType
+        from .radio import RadioTelegram, TelegramDirection
+        if destination is None:
+            raise ValueError("A5-3F-7F ESP3 transport requires a four-byte destination")
+        message = self.encode_message(address)
+        telegram = RadioTelegram(rorg=0xA5, payload=message.data, sender=message.address,
+                                 status=message.status, direction=TelegramDirection.OUTGOING,
+                                 destination=bytes(destination), subtelegram_count=3,
+                                 rssi_dbm=-255, security_level=0)
+        return telegram.to_esp3_packet(lambda data, optional: ESP3Frame(
+            ESP3PacketType.RADIO_ERP1, bytes(data), bytes(optional)))
+
+
 class Free3F7FDeviceType(str, Enum):
     """Device family using the Eltako free profile ``07-3F-7F``."""
 
@@ -2875,8 +3042,8 @@ class H7_3F_7F(EEP):
 
     def to_esp3_frame(self, address, destination):
         """Build an addressed native ESP3 RADIO_ERP1 frame for this telegram."""
-        from .radio import RadioTelegram, TelegramDirection
         from .esp3_frame import ESP3Frame, ESP3PacketType
+        from .radio import RadioTelegram, TelegramDirection
         message = self.encode_message(address)
         telegram = RadioTelegram(
             rorg=0xA5, payload=message.data, sender=message.address,

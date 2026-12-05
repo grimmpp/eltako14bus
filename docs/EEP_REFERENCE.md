@@ -2,7 +2,7 @@
 
 This page lists every EEP profile currently registered by
 `eltakobus.eep.EEP`. The list is based on the runtime registry in
-`eep.py` and currently contains 72 profiles. Names use the standard
+`eep.py` and currently contains 73 profiles. Names use the standard
 `RORG-FUNC-TYPE` notation.
 
 The metadata is also available to applications:
@@ -90,6 +90,7 @@ single outgoing radio organization.
 | A5-30-01 | Digital input with battery status | 07 | battery/contact raw statuses 0…255; `low_battery`, `contact_closed`, `learn_button` 0…1 |
 | A5-30-03 | Four digital inputs and temperature | 07 | `temperature` 0…40 °C; `alarm_status`, `profile_marker` 0…255; `alarm` 0…1 |
 | A5-38-08 | Central command | 07 | `command` 1=switching, 2=dimming, 3=setpoint shift, 4=basic setpoint, 5=control variable, 6=fan stage, 7=blind/shutter; fields include lock, timing, dimming, HVAC, occupancy and blind-control values |
+| A5-3F-7F | FJ62 GFVS shutter control | 07 | `time` 0…6,553.5 s; `command` 0=stop, 1=up, 2=down; `learn_button`, `block`, `gfvs_learn`, `send_time_in_seconds` 0…1 |
 
 ## D5 and F6 contact/switch profiles
 

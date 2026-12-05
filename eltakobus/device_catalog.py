@@ -17,6 +17,7 @@ Entry fields:
     platform               optional consumer platform/category of the template
     eep                    EEP the device sends with
     sender_eep             EEP home assistant sends commands with (actuators only)
+    gfvs_eep               separate GFVS/teach-in profile (actuators only)
     pct14_function_group   where the sender id is entered when teaching in with PCT14
     pct14_key_function     key function of the teach-in entry
     address_count          bus positions / addresses the device occupies
@@ -295,9 +296,9 @@ DEVICE_CATALOG: list[dict] = [
     {'hw_type': 'FSB61NP-230V', 'brand': 'ELTAKO', 'description': 'Cover',
      'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'address_count': 1},
     {'hw_type': 'FJ62/12-36V DC', 'brand': 'ELTAKO', 'description': 'Cover',
-     'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'address_count': 1},
+     'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'gfvs_eep': 'A5-3F-7F', 'address_count': 1},
     {'hw_type': 'FJ62NP-230V', 'brand': 'ELTAKO', 'description': 'Cover',
-     'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'address_count': 1},
+     'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'gfvs_eep': 'A5-3F-7F', 'address_count': 1},
     {'hw_type': 'FSUD-230V', 'brand': 'ELTAKO', 'description': 'Cover',
      'platform': 'cover', 'eep': 'G5-3F-7F', 'sender_eep': 'H5-3F-7F', 'address_count': 1},
 ]
@@ -401,6 +402,7 @@ def devices_for_eep(eep: str, *, include_sender: bool = False) -> list[dict]:
         matches = str(entry.get('eep', '')).upper() == wanted
         if include_sender:
             matches = matches or str(entry.get('sender_eep', '')).upper() == wanted
+        matches = matches or str(entry.get('gfvs_eep', '')).upper() == wanted
         if not matches:
             continue
         key = tuple(sorted(entry.items()))
@@ -423,6 +425,7 @@ def eep_device_mapping(*, include_sender: bool = False) -> dict[str, tuple[dict,
         profiles = [entry.get('eep')]
         if include_sender:
             profiles.append(entry.get('sender_eep'))
+        profiles.append(entry.get('gfvs_eep'))
         for eep in profiles:
             if eep:
                 mapping.setdefault(str(eep).upper(), []).append(dict(entry))
@@ -445,7 +448,7 @@ def catalog_validation_errors() -> tuple[str, ...]:
         for field in ('hw_type', 'brand', 'description'):
             if not entry.get(field):
                 errors.append("%s is missing %s" % (prefix, field))
-        for field in ('eep', 'sender_eep'):
+        for field in ('eep', 'sender_eep', 'gfvs_eep'):
             value = entry.get(field)
             if value:
                 try:

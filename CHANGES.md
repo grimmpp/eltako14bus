@@ -2,6 +2,17 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.6 — 2026-12-05
+
+- Added the public `A5-3F-7F` FJ62/FJ62NP GFVS profile with documented 4BS
+  runtime/command fields, validation, exact teach-in bytes and addressed ESP3
+  conversion.
+- Added explicit `gfvs_eep` catalog metadata so FJ62 status (`G5`), runtime
+  sender (`H5`) and GFVS teach-in/control (`A5`) profiles remain distinct.
+
+This patch contains no Home Assistant-specific workaround and preserves the
+existing ESP2, ESP3 and EEP APIs.
+
 ## 2.0.5 — 2026-12-03
 
 - Added the public `H7-3F-7F` free RGBW/WWKW profile for FRGBW14, FRGBW71L
