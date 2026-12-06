@@ -22,6 +22,14 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 This patch contains no Home Assistant-specific workaround and preserves the
 existing ESP2, ESP3 and EEP APIs.
 
+## 2.0.7 — 2026-12-06
+
+- Fixed `DefaultEnum.__repr__` so enum values without a custom
+  `_value_repr_` use the built-in `repr()` function instead of raising
+  `UnboundLocalError`.
+- Preserved representation formatting for custom value renderers and enum
+  code/description fields. No JSON-specific behavior was introduced.
+
 ## 2.0.5 — 2026-12-03
 
 - Added the public `H7-3F-7F` free RGBW/WWKW profile for FRGBW14, FRGBW71L

@@ -1,5 +1,6 @@
 from enum import Enum
 
+
 def b2a(rawdata, separator=' '):
     # like binascii.b2a_hex, but directly to unicode for printing, and with nice spacing
     return separator.join("%02x"%b for b in rawdata)
@@ -101,10 +102,10 @@ class DefaultEnum(Enum):
         
     def __repr__(self) -> str:
         v_repr = self.__class__._value_repr_ or repr
-        repr = "<%s.%s: %s " % (self.__class__.__name__, self._name_, v_repr(self._value_))
+        result = "<%s.%s: %s " % (self.__class__.__name__, self._name_, v_repr(self._value_))
         if self.code:
-            repr += '"%S"' % (self.code)
+            result += '"%s"' % (self.code)
         if self.description:
-            repr += '"%S"' % (self.description)
-        repr += '>'
-        return repr
+            result += '"%s"' % (self.description)
+        result += '>'
+        return result
