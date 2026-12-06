@@ -3,7 +3,21 @@
 import json
 import unittest
 
-from eltakobus.eep import D2_01_0D, D2_01_0E, D2_01_0F, D2_01_12, D2_06_01, EEP
+from eltakobus.eep import (
+    A5_02_06,
+    A5_02_20,
+    A5_10_06,
+    A5_38_08,
+    D2_01_0D,
+    D2_01_0E,
+    D2_01_0F,
+    D2_01_12,
+    D2_06_01,
+    EEP,
+    F6_05_01,
+    H5_3F_7F,
+    H7_3F_7F,
+)
 from eltakobus.message import VLDMessage
 
 
@@ -51,7 +65,48 @@ class TestPublicEEPRegistry(unittest.TestCase):
             with self.subTest(profile=profile.eep_string):
                 capabilities = profile.capabilities()
                 if capabilities["encodable"]:
-                    profile(**profile.default_values()).encode_message(bytes(4))
+                    defaults = profile.default_values()
+                    encoded = profile(**defaults).encode_message(bytes(4))
+                    self.assertIn(len(bytes(encoded.data)), capabilities["payload_lengths"])
+                    self.assertEqual(defaults, capabilities["default_values"])
+                    json.dumps(capabilities)
+
+    def test_capability_contract_covers_changed_profiles(self):
+        profiles = (
+            A5_38_08,
+            H5_3F_7F,
+            H7_3F_7F,
+            A5_10_06,
+            A5_02_06,
+            A5_02_20,
+            F6_05_01,
+        )
+        for profile in profiles:
+            with self.subTest(profile=profile.eep_string):
+                capabilities = profile.capabilities()
+                self.assertTrue(capabilities["decodable"])
+                self.assertTrue(capabilities["encodable"])
+                self.assertTrue(capabilities["payload_lengths"])
+                self.assertEqual(capabilities["default_values"], profile.default_values())
+                self.assertTrue(set(capabilities["default_values"]).issubset(
+                    capabilities["constructor_parameters"]))
+
+    def test_a538_and_h5_defaults_are_usable_without_helper_objects(self):
+        central = A5_38_08(**A5_38_08.default_values())
+        self.assertEqual("01000008", bytes(central.encode_message(bytes(4)).data).hex())
+
+        for command in H5_3F_7F.ENCODABLE_COMMANDS:
+            with self.subTest(command=command):
+                message = H5_3F_7F(time=0, command=command, learn_button=1)
+                self.assertEqual(4, len(bytes(message.encode_message(bytes(4)).data)))
+
+    def test_a510_and_a502_capability_field_aliases_match_constructor_api(self):
+        for profile in (A5_10_06, A5_02_06, A5_02_20):
+            capabilities = profile.capabilities()
+            self.assertIn("temperature" if profile is not A5_10_06 else "target_temp",
+                          {field["name"] for field in capabilities["fields"]})
+            self.assertIn("temperature" if profile is not A5_10_06 else "current_temp",
+                          {field["name"] for field in capabilities["fields"]})
 
 
 class TestPublicVLDTransportBoundary(unittest.TestCase):

@@ -26,6 +26,21 @@ values are available through `metadata.fields`. Capability dictionaries are
 JSON-safe and deterministic; command mappings use string keys after JSON
 normalization.
 
+For an encodable profile, `default_values()` is an executable contract: the
+mapping can be passed to the profile constructor and `encode_message()` must
+succeed. `capabilities()["payload_lengths"]` contains the resulting payload
+length(s), while `constructor_parameters` and `field_aliases` make the
+integration-facing names explicit even where a legacy implementation uses a
+different metadata name. This is intentionally a library-level contract and
+does not require importing Home Assistant.
+
+The contract currently covers the common sensor/controller families as well as
+the previously incomplete A5-38-08 central command and H5-3F-7F shutter
+profiles. A5-02 variants publish a lower-bound temperature default so every
+profile-specific range is valid. Existing constructor sentinel values such as
+`mode=0` and `priority=0` remain accepted for compatibility; new callers
+should use the advertised valid defaults.
+
 ## D2-01 actuator profiles
 
 `D2-01-0D`, `D2-01-0E`, `D2-01-0F` and `D2-01-12` advertise a valid default

@@ -2,6 +2,23 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.8 — 2026-12-06
+
+- Stabilized the public EEP capability contract for external integrations:
+  encodable profiles now expose deterministic payload lengths, constructor
+  parameters, field aliases and JSON-safe default values.
+- Added valid encoding defaults for A5-02 temperature variants, A5-38-08
+  central commands, H5-3F-7F shutter commands and A5-10-06 controller data.
+- Added capability metadata for the affected A5-04, A5-02, F6-05, A5-38 and
+  H5 profiles, including valid ranges and command restrictions without
+  changing the legacy ESP2 message APIs.
+- Added generic consistency tests that instantiate every advertised encodable
+  profile from its public defaults and verify its payload length.
+- Preserved legacy constructor sentinel values used by existing integrations.
+
+This patch contains no Home Assistant-specific workaround and preserves the
+existing ESP2, ESP3 and EEP APIs.
+
 ## 2.0.6 — 2026-12-05
 
 - Added the public `A5-3F-7F` FJ62/FJ62NP GFVS profile with documented 4BS

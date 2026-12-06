@@ -19,6 +19,9 @@ def _json_value(value):
         return {str(key): _json_value(item) for key, item in value.items()}
     if isinstance(value, (tuple, list)):
         return [_json_value(item) for item in value]
+    if hasattr(value, "__dict__"):
+        return {str(key).lstrip("_"): _json_value(item)
+                for key, item in value.__dict__.items()}
     return value
 
 
@@ -183,6 +186,7 @@ class EEP:
     ENCODABLE = None
     PAYLOAD_LENGTHS = ()
     TRANSPORT = None
+    CAPABILITY_FIELD_ALIASES = {}
 
     @classmethod
     def decode_message(cls, msg):
@@ -255,6 +259,25 @@ class EEP:
         if transport is None:
             transport = "ESP3" if metadata.org == 0xD2 else "ESP2"
         result = metadata.as_dict()
+        field_aliases = dict(getattr(cls, "CAPABILITY_FIELD_ALIASES", {}))
+        capability_fields = []
+        for field in result["fields"]:
+            field = dict(field)
+            field["name"] = field_aliases.get(field["name"], field["name"])
+            capability_fields.append(field)
+        result["fields"] = capability_fields
+        parameters = []
+        required_parameters = []
+        try:
+            signature = inspect.signature(cls)
+            for parameter in signature.parameters.values():
+                if parameter.kind in (parameter.VAR_POSITIONAL, parameter.VAR_KEYWORD):
+                    continue
+                parameters.append(parameter.name)
+                if parameter.default is inspect.Parameter.empty:
+                    required_parameters.append(parameter.name)
+        except (TypeError, ValueError):
+            pass
         result.update({
             "eep_string": cls.eep_string,
             "rorg": metadata.org,
@@ -262,12 +285,24 @@ class EEP:
             "encodable": bool(encodable),
             "transport": transport,
             "payload_lengths": list(cls.PAYLOAD_LENGTHS),
-            "default_values": defaults,
+            "default_values": _json_value(defaults),
+            "constructor_parameters": parameters,
+            "required_constructor_parameters": required_parameters,
+            "field_aliases": field_aliases,
             "valid_channel_range": getattr(cls, "VALID_CHANNEL_RANGE", None),
             "reserved_values": getattr(cls, "RESERVED_VALUES", {}),
             "deprecation": getattr(cls, "DEPRECATION", None),
             "spec_reference": getattr(cls, "SPEC_REFERENCE", None),
         })
+        if encodable and not result["payload_lengths"]:
+            try:
+                encoded = cls(**defaults).encode_message(bytes(4))
+                result["payload_lengths"] = [len(bytes(encoded.data))]
+            except Exception:
+                # The explicit ``encodable`` flag remains authoritative for
+                # decode-only or variant-specific profiles whose defaults are
+                # intentionally incomplete.
+                pass
         if hasattr(cls, "COMMANDS"):
             result["commands"] = dict(cls.COMMANDS)
             result["encodable_commands"] = list(cls.ENCODABLE_COMMANDS)
@@ -922,7 +957,11 @@ class _CentralCommand(EEP):
         EEPFieldMetadata("control_variable", "Controller output override.", "%", (0.0, 100.0)),
         EEPFieldMetadata("fan_stage", "Fan stage override parameters.", data_type="object"),
         EEPFieldMetadata("blind", "Blind/shutter central-command parameters.", data_type="object"),
+        EEPFieldMetadata("learn_button", "Learn button flag for the selected command.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
     @classmethod
     def decode_message(cls, msg):
         if msg.org != 0x07:
@@ -1082,13 +1121,21 @@ class _CentralCommand(EEP):
                  basic_setpoint=None, control_variable=None, fan_stage=None,
                  learn_button=1, blind=None):
         self._command = command
-        self._switching = switching
-        self._dimming = dimming
+        self._switching = (CentralCommandSwitching(**switching)
+                           if isinstance(switching, dict) else switching)
+        self._dimming = (CentralCommandDimming(**dimming)
+                         if isinstance(dimming, dict) else dimming)
         self._setpoint_shift = setpoint_shift if isinstance(setpoint_shift, CentralCommandSetpointShift) else (CentralCommandSetpointShift(setpoint_shift, learn_button) if setpoint_shift is not None else None)
         self._basic_setpoint = basic_setpoint if isinstance(basic_setpoint, CentralCommandBasicSetpoint) else (CentralCommandBasicSetpoint(basic_setpoint, learn_button) if basic_setpoint is not None else None)
-        self._control_variable = control_variable
-        self._fan_stage = fan_stage if isinstance(fan_stage, CentralCommandFanStage) else (CentralCommandFanStage(fan_stage, learn_button) if fan_stage is not None else None)
-        self._blind = blind
+        self._control_variable = (CentralCommandControlVariable(**control_variable)
+                                  if isinstance(control_variable, dict) else control_variable)
+        self._fan_stage = (CentralCommandFanStage(**fan_stage)
+                           if isinstance(fan_stage, dict) else
+                           (fan_stage if isinstance(fan_stage, CentralCommandFanStage)
+                            else (CentralCommandFanStage(fan_stage, learn_button)
+                                  if fan_stage is not None else None)))
+        self._blind = (CentralCommandBlind(**blind)
+                       if isinstance(blind, dict) else blind)
 
 class CentralCommandSwitching:
     """Parameters for A5-38-08 command 0x01 (switching).
@@ -1215,6 +1262,16 @@ class A5_38_08(_CentralCommand):
     controller values, fan stages and blind/shutter control. This EEP
     represents commands, not a guaranteed feedback/status telegram.
     """
+    DEFAULT_VALUES = {
+        "command": 1,
+        "switching": {
+            "time": 0.0,
+            "learn_button": 1,
+            "lock": 0,
+            "delay_or_duration": 0,
+            "switching_command": 0,
+        },
+    }
 
 # ======================================
 # MARK: - Eltako Gateway Switching
@@ -1317,6 +1374,13 @@ class _HeatingCooling(EEP):
         EEPFieldMetadata("current_temperature", "Current temperature.", "°C", (0.0, 40.0)),
         EEPFieldMetadata("priority", "Controller priority.", data_type="enum"),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {
+        "target_temperature": "target_temp",
+        "current_temperature": "current_temp",
+    }
     min_temp:float = 0
     max_temp:float = 40
     usr:float = 255.0 # unscaled range 
@@ -1398,14 +1462,26 @@ class _HeatingCooling(EEP):
         return self._priority
 
     def __init__(self, mode:HeaterMode=HeaterMode.NORMAL, target_temp:float=40, current_temp:float=min_temp, priority: ControllerPriority=ControllerPriority.AUTO):
-        self._mode  = mode
+        # Keep the historical ``0`` sentinel accepted by the constructor;
+        # the property exposes it as NORMAL for backwards compatibility.
+        self._mode  = (mode if isinstance(mode, self.HeaterMode) or mode == 0
+                       else self.HeaterMode(mode))
         self._target_temp = target_temp
         self._current_temp = current_temp
-        self._priority = priority
+        # ``0`` was historically accepted as the AUTO sentinel.  Do not
+        # tighten that legacy constructor input while advertising the valid
+        # wire default (0x0E) through the capability contract.
+        self._priority = (priority if isinstance(priority, self.ControllerPriority)
+                          or priority in (None, 0) else
+                          self.ControllerPriority.find_by_code(priority) or
+                          self.ControllerPriority(priority))
 
 
 class A5_10_06(_HeatingCooling):
     """Heating and Cooling"""
+
+    DEFAULT_VALUES = {"mode": 0x70, "target_temp": 40.0,
+                      "current_temp": 0.0, "priority": 0x0E}
 
 class _HeatingCoolingHumidity(EEP):
     metadata = EEPMetadata("", "Heating, cooling and humidity controller",
@@ -1734,6 +1810,10 @@ class _TemperatureAndHumiditySensor(EEP):
         EEPFieldMetadata("humidity", "Relative humidity.", "%", (0.0, 100.0)),
         EEPFieldMetadata("learn_button", "Learn button flag.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {"current_temperature": "temperature"}
     temp_min = -20.0
     temp_max = 60.0
     usr = 250.0 # unscaled range 
@@ -1793,6 +1873,10 @@ class _TemperatureAndHumiditySensor2(EEP):
         EEPFieldMetadata("temp_availability", "Temperature value available.", data_type="boolean", value_range=(0, 1)),
         EEPFieldMetadata("learn_button", "Learn button flag.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {"current_temperature": "temperature"}
     temp_min = 0.0
     temp_max = 40.0
     usr = 250.0 # unscaled range 
@@ -1858,6 +1942,10 @@ class _TemperatureAndHumiditySensor3(EEP):
         EEPFieldMetadata("telegram_type", "Heartbeat or event telegram.", data_type="enum", values={0: "heartbeat", 1: "event"}),
         EEPFieldMetadata("learn_button", "Learn button flag.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {"current_temperature": "temperature"}
     temp_min = -20.0
     temp_max = 60.0
     usr = 255.0 # unscaled range 
@@ -1931,6 +2019,10 @@ class _TemperatureSensor(EEP):
         EEPFieldMetadata("current_temperature", "Measured temperature.", "°C", (0.0, 40.0)),
         EEPFieldMetadata("profile_marker", "Eltako profile marker (DB0).", value_range=(0, 255), data_type="integer"),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {"current_temperature": "temperature"}
     temp_min = 0.0
     temp_max = 40.0
     usr = 255.0
@@ -2007,6 +2099,10 @@ for _profile_name, (_minimum, _maximum) in _A5_02_RANGES.items():
         {
             "temp_min": _minimum,
             "temp_max": _maximum,
+            "DEFAULT_VALUES": {
+                "temperature": _minimum,
+                "profile_marker": 0x0F,
+            },
             "metadata": _TemperatureSensor.metadata._replace(
                 fields=(EEPFieldMetadata(
                     "current_temperature", "Measured temperature.", "°C",
@@ -2023,6 +2119,10 @@ class _TemperatureSensor10Bit(EEP):
         "Temperature sensor using the A5-02 10-bit linear encoding.", 0x07, (
         EEPFieldMetadata("current_temperature", "Measured temperature.", "°C"),
     ))
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
+    CAPABILITY_FIELD_ALIASES = {"current_temperature": "temperature"}
     temp_min = 0.0
     temp_max = 40.0
 
@@ -2368,6 +2468,9 @@ class _SmokeDetector(EEP):
         EEPFieldMetadata("smoke_alarm", "Whether the smoke alarm is active.", data_type="boolean", value_range=(0, 1)),
         EEPFieldMetadata("low_battery", "Whether the low-battery status is reported.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (1,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
     NORMAL = 0x00
     ALARM = 0x10
     LOW_BATTERY = 0x30
@@ -2410,6 +2513,9 @@ class _WaterLeakageDetector(EEP):
         EEPFieldMetadata("status", "Raw water detector status.", value_range=(0, 255), data_type="integer"),
         EEPFieldMetadata("water_detected", "Whether water is detected.", data_type="boolean", value_range=(0, 1)),
     ))
+    PAYLOAD_LENGTHS = (1,)
+    TRANSPORT = "ESP2"
+    ENCODABLE = True
     WATER = 0x30
     NO_WATER = 0x20
 
@@ -2655,6 +2761,28 @@ class _EltakoShutterCommand(EEP):
 
 class H5_3F_7F(_EltakoShutterCommand):
     """Eltako Shutter Command"""
+
+    COMMANDS = {0: "stop", 1: "open/up", 2: "close/down"}
+    ENCODABLE_COMMANDS = (0, 1, 2)
+    DEFAULT_VALUES = {"time": 0, "command": 0, "learn_button": 1,
+                      "send_time_in_seconds": True}
+    metadata = _EltakoShutterCommand.metadata._replace(fields=(
+        EEPFieldMetadata("time", "Requested movement time.", "s", (0, 6553.5), data_type="number"),
+        EEPFieldMetadata("command", "Shutter command code.", data_type="enum",
+                         values={0: "stop", 1: "open/up", 2: "close/down"}),
+        EEPFieldMetadata("learn_button", "Learn button flag.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("send_time_in_seconds", "Use DB2 seconds or DB3/DB2 100-ms units.",
+                         data_type="boolean", value_range=(0, 1)),
+    ))
+
+    def encode_message(self, address):
+        if isinstance(self.command, bool) or self.command not in self.ENCODABLE_COMMANDS:
+            raise ValueError(
+                "%s field 'command' value %r is invalid; valid values are %s" %
+                (self.eep_string, self.command, list(self.ENCODABLE_COMMANDS)))
+        if isinstance(self.learn_button, bool) is False and self.learn_button not in (0, 1):
+            raise ValueError("%s field 'learn_button' must be 0 or 1" % self.eep_string)
+        return super().encode_message(address)
 
 
 class FJ62Command(IntEnum):
