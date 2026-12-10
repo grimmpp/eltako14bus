@@ -12,6 +12,7 @@ import asyncio
 import logging
 from typing import Any, Awaitable, Callable, Optional
 
+from .const import DEFAULT_RECONNECTION_TIMEOUT
 from .esp3_frame import ESP3Frame, ESP3FrameParser
 from .transport_metrics import TransportMetrics
 
@@ -44,6 +45,8 @@ class ESP3TCPTransport:
             raise ValueError("host must be a non-empty string")
         if isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535:
             raise ValueError("port must be between 1 and 65535")
+        reconnect_delay = (DEFAULT_RECONNECTION_TIMEOUT
+                           if reconnect_delay is None else reconnect_delay)
         if reconnect_delay < 0 or connect_timeout <= 0:
             raise ValueError("reconnect_delay must be non-negative and connect_timeout positive")
         if (isinstance(receive_queue_size, bool) or

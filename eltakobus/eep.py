@@ -316,6 +316,12 @@ class EEP:
                 if name == "supported_measurement_units":
                     value = [item.value if isinstance(item, Enum) else item for item in value]
                 result[name] = value
+        if hasattr(cls, "CONTROL_ENCODER"):
+            result["control_encoder"] = cls.CONTROL_ENCODER
+        if hasattr(cls, "TEACH_IN"):
+            result["teach_in_payload"] = bytes(cls.TEACH_IN).hex()
+        if hasattr(cls, "TEACH_IN_RESPONSE"):
+            result["teach_in_response_payload"] = bytes(cls.TEACH_IN_RESPONSE).hex()
         return json.loads(json.dumps(result, default=str))
 
     @classmethod
@@ -1426,6 +1432,16 @@ class _HeatingCooling(EEP):
             raise WrongOrgError
 
     def encode_message(self, address):
+        if not self.min_temp <= self.current_temperature <= self.max_temp:
+            raise ValueError(
+                "%s field 'current_temp' must be between %s and %s °C; got %r"
+                % (self.eep_string, self.min_temp, self.max_temp, self.current_temperature)
+            )
+        if not self.min_temp <= self.target_temperature <= self.max_temp:
+            raise ValueError(
+                "%s field 'target_temp' must be between %s and %s °C; got %r"
+                % (self.eep_string, self.min_temp, self.max_temp, self.target_temperature)
+            )
         data = bytearray([0, 0, 0, 0])
 
         data[3] = self.priority.code
@@ -1440,6 +1456,30 @@ class _HeatingCooling(EEP):
         status = 0x80
 
         return Regular4BSMessage(address, status, data, True)
+
+    @classmethod
+    def encode_priority_command(cls, address, priority, *, target_temp=None,
+                                current_temp=0.0, mode=None):
+        """Encode a priority-only A5-10-06 command.
+
+        ``THERMOSTAT`` is represented by the documented ``00-00-00-0E``
+        payload and therefore does not require a synthetic 40 °C target.
+        Other priorities require an explicit target temperature.  This keeps
+        the wire-level distinction available to integrations without changing
+        the historical constructor or ``encode_message`` API.
+        """
+        if not isinstance(priority, cls.ControllerPriority):
+            priority = cls.ControllerPriority.find_by_code(priority) or cls.ControllerPriority(priority)
+        if mode is None:
+            mode = cls.HeaterMode.NORMAL
+        if priority is cls.ControllerPriority.THERMOSTAT:
+            target_temp = 0.0 if target_temp is None else target_temp
+        elif target_temp is None:
+            raise ValueError(
+                "%s field 'target_temp' is required for priority %s"
+                % (cls.eep_string, priority.name)
+            )
+        return cls(mode, target_temp, current_temp, priority).encode_message(address)
 
     @property
     def mode(self) -> HeaterMode:
@@ -1544,39 +1584,68 @@ class A5_10_12(_HeatingCoolingHumidity):
 class _ValveAndTemperatureSensor(EEP):
     """Eltako FKS-H A5-20-04 status telegram."""
     metadata = EEPMetadata("", "Valve and temperature sensor",
-        "Valve position with supply/target or error-dependent temperature data.", 0x07, (
+        "FKS-H valve position, actual temperature and selected status data.", 0x07, (
         EEPFieldMetadata("valve_position", "Valve position.", "%", (0.0, 100.0)),
-        EEPFieldMetadata("temperature", "Temperature selected by the status marker.", "°C"),
-        EEPFieldMetadata("status", "Eltako status marker (DB0).", data_type="integer", value_range=(0, 255)),
+        EEPFieldMetadata("actual_temperature", "Actual room temperature from DB1.", "°C", (10.0, 30.0)),
+        EEPFieldMetadata("temperature", "Feed or setpoint temperature selected by DB0.", "°C"),
+        EEPFieldMetadata("feed_temperature", "Feed temperature when DB0 is 0x08.", "°C", (20.0, 80.0)),
+        EEPFieldMetadata("setpoint_temperature", "Setpoint temperature when DB0 is 0x0A.", "°C", (10.0, 30.0)),
+        EEPFieldMetadata("error_code", "FKS-H error code when DB0 is 0x09.", data_type="integer", value_range=(0, 255)),
+        EEPFieldMetadata("status", "FKS-H status marker (DB0).", data_type="enum", values={0x08: "feed temperature", 0x09: "error", 0x0A: "setpoint temperature"}),
         EEPFieldMetadata("battery_empty", "Battery-empty error status.", data_type="boolean", value_range=(0, 1)),
     ))
+    DEFAULT_VALUES = {"valve_position": 0.0, "temperature": 20.0,
+                      "status": 0x08, "actual_temperature": 20.0}
+    ENCODABLE = True
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    STATUS_FEED = 0x08
+    STATUS_ERROR = 0x09
+    STATUS_SETPOINT = 0x0A
+    TEACH_IN = bytes.fromhex("80 20 45 80")
 
     @classmethod
     def decode_message(cls, msg):
         if msg.org != 0x07:
             raise WrongOrgError
+        if len(msg.data) != 4:
+            raise ValueError("A5-20-04 payload length must be exactly 4 bytes")
         status = msg.data[3]
-        valve_position = msg.data[0] / 255.0 * 100.0
-        if status == 0x08:
+        if status not in (cls.STATUS_FEED, cls.STATUS_ERROR, cls.STATUS_SETPOINT):
+            raise ValueError("A5-20-04 field 'status' must be 0x08, 0x09 or 0x0A")
+        valve_position = float(msg.data[0])
+        actual_temperature = 10.0 + msg.data[2] / 255.0 * 20.0
+        if status == cls.STATUS_FEED:
             temperature = 20.0 + msg.data[1] / 255.0 * 60.0
-        elif status == 0x0A:
+        elif status == cls.STATUS_SETPOINT:
             temperature = 10.0 + msg.data[1] / 255.0 * 20.0
         else:
-            temperature = msg.data[1]
-        return cls(valve_position, temperature, status)
+            temperature = float(msg.data[1])
+        return cls(valve_position, temperature, status, actual_temperature,
+                   msg.data[1] if status == cls.STATUS_ERROR else None)
 
     def encode_message(self, address):
         if not 0.0 <= self.valve_position <= 100.0:
             raise ValueError("Valve position must be between 0 and 100 percent")
-        if self.status == 0x08:
+        if self.status not in (self.STATUS_FEED, self.STATUS_ERROR, self.STATUS_SETPOINT):
+            raise ValueError("A5-20-04 field 'status' must be 0x08, 0x09 or 0x0A")
+        if not 10.0 <= self.actual_temperature <= 30.0:
+            raise ValueError("A5-20-04 field 'actual_temperature' must be between 10 and 30 °C")
+        if self.status == self.STATUS_FEED:
+            if not 20.0 <= self.temperature <= 80.0:
+                raise ValueError("A5-20-04 field 'temperature' must be between 20 and 80 °C for status 0x08")
             raw_temperature = (self.temperature - 20.0) / 60.0 * 255.0
-        elif self.status == 0x0A:
+        elif self.status == self.STATUS_SETPOINT:
+            if not 10.0 <= self.temperature <= 30.0:
+                raise ValueError("A5-20-04 field 'temperature' must be between 10 and 30 °C for status 0x0A")
             raw_temperature = (self.temperature - 10.0) / 20.0 * 255.0
         else:
-            raw_temperature = self.temperature
-        if not 0.0 <= raw_temperature <= 255.0:
-            raise ValueError("Temperature is outside the range for the selected status")
-        data = bytearray((int(self.valve_position / 100.0 * 255.0), int(raw_temperature), 0, self.status))
+            if not 0 <= self.error_code <= 255:
+                raise ValueError("A5-20-04 field 'error_code' must be between 0 and 255")
+            raw_temperature = self.error_code
+        actual_raw = (self.actual_temperature - 10.0) / 20.0 * 255.0
+        data = bytearray((int(self.valve_position), int(raw_temperature),
+                          int(actual_raw), self.status))
         return Regular4BSMessage(address, 0x00, data, True)
 
     @property
@@ -1588,6 +1657,22 @@ class _ValveAndTemperatureSensor(EEP):
         return self._temperature
 
     @property
+    def actual_temperature(self):
+        return self._actual_temperature
+
+    @property
+    def feed_temperature(self):
+        return self.temperature if self.status == self.STATUS_FEED else None
+
+    @property
+    def setpoint_temperature(self):
+        return self.temperature if self.status == self.STATUS_SETPOINT else None
+
+    @property
+    def error_code(self):
+        return self._error_code
+
+    @property
     def status(self):
         return self._status
 
@@ -1595,14 +1680,150 @@ class _ValveAndTemperatureSensor(EEP):
     def battery_empty(self):
         return self.status == 0x09 and self.temperature == 0x12
 
-    def __init__(self, valve_position=0.0, temperature=0.0, status=0x08):
+    def __init__(self, valve_position=0.0, temperature=20.0, status=0x08,
+                 actual_temperature=20.0, error_code=None):
         self._valve_position = valve_position
         self._temperature = temperature
         self._status = status
+        self._actual_temperature = actual_temperature
+        self._error_code = (temperature if status == self.STATUS_ERROR and error_code is None
+                            else (0 if error_code is None else error_code))
 
 
 class A5_20_04(_ValveAndTemperatureSensor):
     """Eltako FKS-H valve and temperature telegram."""
+
+
+class MD15Reply(Regular4BSMessage):
+    """Outgoing A5-20-01 message for a bidirectional MD15 actuator."""
+
+
+# Descriptive alias retained for callers that prefer the generic message name.
+MD15Message = MD15Reply
+
+
+class A5_20_01(EEP):
+    """MD15-FTL-HE battery-powered bidirectional heating actuator.
+
+    The actuator reports status with an A5 4BS telegram.  The payload is
+    ``DB3..DB0``: valve position, diagnostics, internal temperature and the
+    LRN/emergency-mode flags.  Controller-to-actuator telegrams reuse the
+    same EEP: DB3 selects either a valve position or a 0..40 °C setpoint,
+    DB2 carries the inverted room temperature, and DB1 contains service and
+    setpoint-selection flags.
+
+    The public control encoder is explicit because the profile has two wire
+    directions and no single constructor representation for both of them.
+    The documented MD15 teach-in request is ``80 08 0A 87`` and its response
+    is ``80 08 0A F0``.
+    """
+
+    metadata = EEPMetadata("", "MD15 heating actuator",
+        "Bidirectional battery-powered heating valve actuator.", 0x07, (
+        EEPFieldMetadata("valve_position", "Current valve position.", "%", (0.0, 100.0)),
+        EEPFieldMetadata("current_temperature", "Internal actuator temperature.", "°C", (0.0, 40.0)),
+        EEPFieldMetadata("service_mode", "Service mode is active.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("battery_ok", "Battery capacity is at least 10%.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("low_battery", "Battery capacity is below 10%.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("cover_open", "Battery cover contact is open.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("temperature_sensor_failure", "Internal temperature sensor failure.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("window_open", "Window-open detection is active.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("actuator_obstructed", "Actuator obstruction is reported.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("learn_button", "LRN/data telegram flag.", data_type="boolean", value_range=(0, 1)),
+        EEPFieldMetadata("self_controlled_mode", "Emergency/self-controlled mode.", data_type="boolean", value_range=(0, 1)),
+    ))
+    DEFAULT_VALUES = {}
+    ENCODABLE = False
+    PAYLOAD_LENGTHS = (4,)
+    TRANSPORT = "ESP2"
+    CONTROL_ENCODER = "encode_control_message"
+    TEACH_IN = bytes.fromhex("80 08 0A 87")
+    TEACH_IN_RESPONSE = bytes.fromhex("80 08 0A F0")
+
+    @classmethod
+    def decode_message(cls, msg):
+        if msg.org != 0x07:
+            raise WrongOrgError
+        if len(msg.data) != 4:
+            raise ValueError("A5-20-01 payload length must be exactly 4 bytes")
+
+        db3, db2, db1, db0 = msg.data
+        if db3 > 100:
+            raise ValueError("A5-20-01 field 'valve_position' raw value must be 0..100")
+        return cls(
+            valve_position=float(db3),
+            current_temperature=db1 * 40.0 / 255.0,
+            service_mode=bool(db2 & 0x80),
+            battery_ok=bool(db2 & 0x10),
+            cover_open=bool(db2 & 0x08),
+            temperature_sensor_failure=bool(db2 & 0x04),
+            window_open=bool(db2 & 0x02),
+            actuator_obstructed=bool(db2 & 0x01),
+            learn_button=bool(db0 & 0x08),
+            self_controlled_mode=bool(db0 & 0x04),
+        )
+
+    @classmethod
+    def encode_teach_in_response(cls, address, *, status=0):
+        """Build the MD15 response to ``80 08 0A 87`` teach-in."""
+        return MD15Message(address, status, cls.TEACH_IN_RESPONSE, True)
+
+    @classmethod
+    def encode_control_message(cls, address, target_temperature,
+                               room_temperature, *, valve_position=None,
+                               valve_closed=False, summer_mode=False,
+                               run_init=False, lift_set=False,
+                               open_valve=False, setpoint_inverse=False,
+                               service_mode=False, learn_button=True):
+        """Build a controller-to-actuator A5-20-01 telegram.
+
+        By default DB3 contains a temperature setpoint.  Pass
+        ``valve_position`` to select the 0..100% position mode instead.
+        ``valve_closed`` is retained as a convenient compatibility alias for
+        the documented DB1 ``close valve`` bit.
+        """
+        cls._validate_temperature(target_temperature, "target_temperature")
+        cls._validate_temperature(room_temperature, "room_temperature")
+        if valve_position is not None and not 0.0 <= float(valve_position) <= 100.0:
+            raise ValueError("A5-20-01 field 'valve_position' must be between 0 and 100 percent")
+        if not isinstance(learn_button, bool) and learn_button not in (0, 1):
+            raise ValueError("A5-20-01 field 'learn_button' must be 0 or 1")
+
+        if valve_position is None:
+            db3 = int(float(target_temperature) / 40.0 * 255.0)
+            setpoint_temperature = True
+        else:
+            db3 = int(float(valve_position) / 100.0 * 100.0)
+            setpoint_temperature = False
+        db2 = int((40.0 - float(room_temperature)) / 40.0 * 255.0)
+        db1 = ((0x80 if run_init else 0) | (0x40 if lift_set else 0) |
+               (0x20 if open_valve else 0) | (0x10 if valve_closed else 0) |
+               (0x08 if summer_mode else 0) | (0x04 if setpoint_temperature else 0) |
+               (0x02 if setpoint_inverse else 0) | (0x01 if service_mode else 0))
+        db0 = 0x08 if bool(learn_button) else 0x00
+        return MD15Message(address, 0, bytes((db3, db2, db1, db0)), True)
+
+    @staticmethod
+    def _validate_temperature(value, field):
+        if not 0.0 <= float(value) <= 40.0:
+            raise ValueError("A5-20-01 field '%s' must be between 0 and 40 °C" % field)
+
+    def __init__(self, valve_position=0.0, current_temperature=0.0,
+                 service_mode=False, battery_ok=True, cover_open=False,
+                 temperature_sensor_failure=False, window_open=False,
+                 actuator_obstructed=False, learn_button=True,
+                 self_controlled_mode=False):
+        self.valve_position = float(valve_position)
+        self.current_temperature = float(current_temperature)
+        self.service_mode = bool(service_mode)
+        self.battery_ok = bool(battery_ok)
+        self.low_battery = not self.battery_ok
+        self.cover_open = bool(cover_open)
+        self.temperature_sensor_failure = bool(temperature_sensor_failure)
+        self.window_open = bool(window_open)
+        self.actuator_obstructed = bool(actuator_obstructed)
+        self.learn_button = bool(learn_button)
+        self.self_controlled_mode = bool(self_controlled_mode)
 
 # ======================================
 # MARK: - Weather station
@@ -2573,13 +2794,23 @@ class _AutomatedMeterReading(EEP):
         return cls(meter_reading, measurement_channel, learn_button, data_type, divisor)
 
     def encode_message(self, address):
+        if isinstance(self.meter_reading, bool) or not 0 <= self.meter_reading <= 0xFFFFFF:
+            raise ValueError("%s field 'meter_reading' must be between 0 and 16777215; got %r" % (self.eep_string, self.meter_reading))
+        if isinstance(self.measurement_channel, bool) or not 0 <= self.measurement_channel <= 0x0F:
+            raise ValueError("%s field 'measurement_channel' must be between 0 and 15; got %r" % (self.eep_string, self.measurement_channel))
+        if self.learn_button not in (0, 1) or self.data_type not in (0, 1):
+            raise ValueError("%s fields 'learn_button' and 'data_type' must be 0 or 1" % self.eep_string)
+        if isinstance(self.divisor, bool) or not 0 <= self.divisor <= 3:
+            raise ValueError("%s field 'divisor' must be between 0 and 3; got %r" % (self.eep_string, self.divisor))
         data = bytearray([0, 0, 0, 0])
         
         data[0] = (self.meter_reading & 0xFF0000) >> 16
         data[1] = (self.meter_reading & 0x00FF00) >> 8
         data[2] = (self.meter_reading & 0x0000FF)
-        data[3] = data[3] | (self.learn_button << 4)
-        data[3] = data[3] | (self.measurement_channel << 3)
+        # DB0: channel in bits 7..4, learn in bit 3, data type in bit 2,
+        # decimal divisor in bits 1..0.
+        data[3] = data[3] | (self.measurement_channel << 4)
+        data[3] = data[3] | (self.learn_button << 3)
         data[3] = data[3] | (self.data_type << 2)
         data[3] = data[3] | self.divisor
 
@@ -2606,6 +2837,16 @@ class _AutomatedMeterReading(EEP):
     @property
     def divisor(self):
         return self._divisor
+
+    @property
+    def scaled_meter_reading(self):
+        """Return the reading after applying the decimal divisor.
+
+        The EEP expresses the divisor as a power of ten.  The raw integer is
+        retained in :attr:`meter_reading` so integrations can choose their
+        own unit and precision.
+        """
+        return self.meter_reading / (10 ** self.divisor)
 
     def __init__(self, meter_reading, measurement_channel, learn_button, data_type, divisor):
         self._meter_reading = meter_reading

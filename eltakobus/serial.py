@@ -26,6 +26,7 @@ except ImportError as exc:  # pragma: no cover - exercised in a dependency-isola
 from eltakobus import locking
 
 from .bus import BusInterface
+from .const import DEFAULT_MESSAGE_DELAY
 from .error import ParseError, TimeoutError
 from .message import ESP2Message, EltakoMemoryRequest, EltakoMemoryResponse, prettify, EltakoTimeout, EltakoDiscoveryRequest, EltakoDiscoveryReply
 from .esp2_frame import ESP2FrameParser
@@ -71,7 +72,9 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         super(RS485SerialInterfaceV2, self).__init__()
         self._filename = filename
         self._baud_rate = baud_rate
-        self.delay_message = delay_message
+        # A caller may explicitly pass None when an optional configuration value is absent.
+        # Treat that exactly like the omitted argument so it never reaches time.sleep().
+        self.delay_message = DEFAULT_MESSAGE_DELAY if delay_message is None else delay_message
         self._auto_reconnect = auto_reconnect
         self.disabled_echotest = disabled_echotest
         self.metrics = metrics

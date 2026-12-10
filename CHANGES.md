@@ -2,6 +2,57 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+## 2.0.9 — 2026-12-10
+
+- Added an explicit `A5_10_06.encode_priority_command()` API. Thermostat
+  priority now has a documented wire-level command path that does not require
+  the historical 40 °C constructor default as a sentinel.
+- Added range validation for A5-10-06 temperatures with field-specific error
+  messages.
+- Corrected A5-12 automated-meter DB0 encoding so measurement channel, learn
+  flag, data type and divisor occupy their documented non-overlapping bits.
+  Added a scaled reading property and validation for all meter fields.
+- Added bounded ESP3 transmit queues and machine-readable dropped-message
+  transport metrics. Full queues now fail fast with `BufferError` instead of
+  blocking a caller or the receive worker.
+- Audited the requested `A5-01-03` and `A5-3F-70` additions. They remain
+  intentionally unimplemented until a verified wire definition is available:
+  current authoritative Eltako material identifies FTF65S with A5-02-05,
+  while the issue descriptions alone are insufficient evidence for a new
+  profile. No speculative alias was added.
+
+- Normalize optional transport configuration values: passing `None` for the
+  ESP2 message delay or ESP3 reconnect timeout now consistently selects the
+  documented library default instead of propagating an invalid value to the
+  transport loop.
+- Applied the behavior consistently to `RS485SerialInterfaceV2`,
+  `ESP2TCPSerialInterface`, `ESP3SerialInterface`, `ESP3TCPInterface` and
+  `ESP3TCPTransport`.
+- Added regression tests covering all affected ESP2 and ESP3 transports.
+
+This change is independent of Home Assistant and preserves the existing
+transport constructor APIs.
+
+- Added public EEP `A5-20-01` support for Kieback&Peter MD15-FTL-HE
+  bidirectional heating actuators, including valve position, temperature,
+  battery, window, obstruction and service diagnostics.
+- Added explicit controller telegram encoding for temperature setpoints,
+  valve positions, room temperature feedback, summer mode and MD15 service
+  flags.
+- Added exact MD15 teach-in request/response support (`80 08 0A 87` /
+  `80 08 0A F0`) through the library teach-in API.
+- Added the MD15 device catalog entry, public profile documentation and
+  conformance/negative tests. No Home Assistant-specific workaround was
+  added.
+- Corrected and completed the existing `A5-20-04` FKS-H profile using the
+  official Eltako telegram layout, including DB1 actual temperature, DB0
+  status selection, error codes, exact 0..100 valve-position encoding and
+  teach-in payload `80 20 45 80`.
+- Stored the official Eltako EEP Navigator workbook and added a coverage
+  report. The matrix is fully covered except for the proprietary `A5-FF-7F`
+  FMP3 direct-control profile; `F2-02-01` is documented as an alias of
+  `F6-02-01`.
+
 ## 2.0.8 — 2026-12-06
 
 - Stabilized the public EEP capability contract for external integrations:

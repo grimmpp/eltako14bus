@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Callable
 
+from .const import DEFAULT_RECONNECTION_TIMEOUT
 from .esp3 import ESP3MessageAdapter
 from .esp3_frame import ESP3Frame, ESP3FrameParser, ESP3PacketType
 from .esp3_packet import ESP3Response, decode_esp3_packet
@@ -36,16 +37,22 @@ class _ESP3ThreadTransport:
         raw_queue_size: int | None = None,
         packet_queue_size: int | None = None,
         response_queue_size: int = 0,
+        transmit_queue_size: int = 0,
         metrics: TransportMetrics | None = None,
     ) -> None:
+        reconnection_timeout = (DEFAULT_RECONNECTION_TIMEOUT
+                                if reconnection_timeout is None else reconnection_timeout)
         if reconnection_timeout < 0:
             raise ValueError("reconnection_timeout must be non-negative")
         if receive_queue_size < 0:
             raise ValueError("receive_queue_size must be non-negative")
         for name, value in (("raw_queue_size", raw_queue_size),
                             ("packet_queue_size", packet_queue_size),
-                            ("response_queue_size", response_queue_size)):
-            if value is not None and (isinstance(value, bool) or not isinstance(value, int) or value < 0):
+                            ("response_queue_size", response_queue_size),
+                            ("transmit_queue_size", transmit_queue_size)):
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+            ):
                 raise ValueError(f"{name} must be a non-negative integer")
         self._callback = callback
         self.metrics = metrics
@@ -57,9 +64,14 @@ class _ESP3ThreadTransport:
         self._reconnect_flag = threading.Event()
         self.is_serial_connected = threading.Event()
         self.status_changed_handler = None
-        self.receive = queue.Queue(maxsize=packet_queue_size if packet_queue_size is not None else receive_queue_size)
-        self.received_packets = queue.Queue(maxsize=raw_queue_size if raw_queue_size is not None else receive_queue_size)
-        self._transmit: queue.Queue[ESP3Frame] = queue.Queue()
+        self.receive = queue.Queue(
+            maxsize=packet_queue_size if packet_queue_size is not None else receive_queue_size
+        )
+        self.received_packets = queue.Queue(
+            maxsize=raw_queue_size if raw_queue_size is not None else receive_queue_size
+        )
+        self.transmit_queue_size = transmit_queue_size
+        self._transmit: queue.Queue[ESP3Frame] = queue.Queue(maxsize=transmit_queue_size)
         self._parser = ESP3FrameParser()
         self._adapter = ESP3MessageAdapter(logger=self.log)
         self._thread: threading.Thread | None = None
@@ -141,7 +153,15 @@ class _ESP3ThreadTransport:
             raise TypeError("ESP3 transport accepts ESP3Frame or ESP2/VLD messages")
         if self._thread is None or not self._thread.is_alive():
             self.start()
-        self._transmit.put(frame)
+        try:
+            self._transmit.put_nowait(frame)
+        except queue.Full as exc:
+            if self.metrics is not None:
+                self.metrics.record_message("dropped")
+            raise BufferError(
+                "ESP3 transmit queue is full (limit %d); apply backpressure or increase "
+                "transmit_queue_size" % self.transmit_queue_size
+            ) from exc
         if self.metrics is not None:
             self.metrics.record_message("sent")
         return True
@@ -303,7 +323,9 @@ class ESP3SerialInterface(_ESP3ThreadTransport):
             import serial
         except ImportError as exc:
             raise ESP3TransportError("ESP3 serial support requires pyserial") from exc
-        self._io = serial.serial_for_url(self.filename, self.baud_rate, timeout=0.1, write_timeout=0.1)
+        self._io = serial.serial_for_url(
+            self.filename, self.baud_rate, timeout=0.1, write_timeout=0.1
+        )
 
     def _read(self) -> bytes:
         return self._io.read_all()

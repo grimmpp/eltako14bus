@@ -245,6 +245,18 @@ DEVICE_CATALOG: list[dict] = [
     {'hw_type': 'FAE14SSR', 'brand': 'ELTAKO', 'description': 'Heating/Cooling',
      'platform': 'climate', 'eep': 'A5-10-06', 'sender_eep': 'A5-10-06',
      'pct14_function_group': 3, 'pct14_key_function': 65, 'address_count': 2, 'bus_device': True},
+    {'hw_type': 'MD15-FTL-HE', 'brand': 'Kieback&Peter', 'description': 'Bidirectional heating valve actuator',
+     'platform': 'climate', 'eep': 'A5-20-01', 'sender_eep': 'A5-20-01', 'address_count': 1},
+    {'hw_type': 'FKS-E', 'brand': 'ELTAKO', 'description': 'Bidirectional heating valve actuator',
+     'platform': 'climate', 'eep': 'A5-20-01', 'sender_eep': 'A5-20-01', 'address_count': 1},
+    {'hw_type': 'FKS', 'brand': 'ELTAKO', 'description': 'Bidirectional heating valve actuator',
+     'platform': 'climate', 'eep': 'A5-20-01', 'sender_eep': 'A5-20-01', 'address_count': 1},
+    {'hw_type': 'FKS-MD15', 'brand': 'ELTAKO', 'description': 'Bidirectional heating valve actuator',
+     'platform': 'climate', 'eep': 'A5-20-01', 'sender_eep': 'A5-20-01', 'address_count': 1},
+    {'hw_type': 'FKS-SV', 'brand': 'ELTAKO', 'description': 'Bidirectional Smart Valve heating actuator',
+     'platform': 'climate', 'eep': 'A5-20-01', 'sender_eep': 'A5-20-01', 'address_count': 1},
+    {'hw_type': 'FKS-H', 'brand': 'ELTAKO', 'description': 'Valve and temperature actuator',
+     'platform': 'climate', 'eep': 'A5-20-04', 'sender_eep': 'A5-20-04', 'address_count': 1},
 
     # other bus modules (no template - kept for the device page)
     {'hw_type': 'FMSR14', 'brand': 'ELTAKO', 'description': 'Multisensor relay', 'bus_device': True},

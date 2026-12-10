@@ -16,6 +16,7 @@ names in `docs/` remain stable while the reading order stays clear.
 | [ESP3 tutorial](TUTORIAL_ESP3.md) | Decode native ESP3 streams and use USB readers. |
 | [EEP reference](EEP_REFERENCE.md) | Find implemented profiles, fields, units and ranges. |
 | [EEP/profile contract](EEP_PROFILE_CONTRACT.md) | Stable registry, defaults, capabilities and ESP3/VLD transport boundary. |
+| [Eltako compatibility matrix](EEP_COMPATIBILITY_MATRIX.md) | Source workbook, coverage check and unsupported-profile gaps. |
 | [Examples](../examples/README.md) | Runnable serial, TCP, LAN discovery and offline usage examples. |
 
 ### 2. Application features

@@ -11,14 +11,15 @@ in front of it and use this transport, without making those dependencies
 mandatory for the core library.
 """
 
+import asyncio
 import logging
 import queue
 import socket
 import threading
 import time
-import asyncio
 
 from .bus import BusInterface
+from .const import DEFAULT_MESSAGE_DELAY
 from .error import ParseError, TimeoutError
 from .message import ESP2Message, EltakoTimeout, prettify
 from .esp2_frame import ESP2FrameParser
@@ -66,7 +67,9 @@ class ESP2TCPSerialInterface(BusInterface, threading.Thread):
         self.host = host
         self.port = port
         self.log = log or logging.getLogger("eltakobus.esp2_tcp")
-        self.delay_message = delay_message
+        # Keep the public constructor safe for integrations which pass through an optional
+        # configuration value as None: the library default must still apply.
+        self.delay_message = DEFAULT_MESSAGE_DELAY if delay_message is None else delay_message
         self._reconnection_timeout = reconnection_timeout
         self._auto_reconnect = auto_reconnect
         self._socket_factory = socket_factory or socket.socket

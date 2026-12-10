@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Callable, Deque, Literal
 
 
-Direction = Literal["sent", "received"]
+Direction = Literal["sent", "received", "dropped"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +35,7 @@ class TransportMetricsSnapshot:
     elapsed: float
     messages_sent: int
     messages_received: int
+    messages_dropped: int
     retries: int
     transactions: int
     connection_events: int
@@ -53,6 +54,7 @@ class TransportMetricsSnapshot:
             "elapsed": self.elapsed,
             "messages_sent": self.messages_sent,
             "messages_received": self.messages_received,
+            "messages_dropped": self.messages_dropped,
             "retries": self.retries,
             "transactions": self.transactions,
             "connection_events": self.connection_events,
@@ -95,6 +97,7 @@ class TransportMetrics:
         self._lock = threading.Lock()
         self._messages_sent = 0
         self._messages_received = 0
+        self._messages_dropped = 0
         self._retries = 0
         self._transactions = 0
         self._connection_events = 0
@@ -107,15 +110,17 @@ class TransportMetrics:
     def record_message(self, direction: Direction, count: int = 1) -> None:
         """Record one or more successfully handed-off messages."""
 
-        if direction not in ("sent", "received"):
-            raise ValueError("direction must be 'sent' or 'received'")
+        if direction not in ("sent", "received", "dropped"):
+            raise ValueError("direction must be 'sent', 'received' or 'dropped'")
         if count < 0:
             raise ValueError("count must not be negative")
         with self._lock:
             if direction == "sent":
                 self._messages_sent += count
-            else:
+            elif direction == "received":
                 self._messages_received += count
+            else:
+                self._messages_dropped += count
 
     def record_retry(self, count: int = 1) -> None:
         """Record bounded retry attempts, independently of message counts."""
@@ -176,6 +181,7 @@ class TransportMetrics:
                 elapsed=elapsed,
                 messages_sent=self._messages_sent,
                 messages_received=self._messages_received,
+            messages_dropped=self._messages_dropped,
                 retries=self._retries,
                 transactions=self._transactions,
                 connection_events=self._connection_events,

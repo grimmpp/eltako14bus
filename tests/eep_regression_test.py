@@ -192,8 +192,8 @@ class TestEltakoCatalogProfiles(unittest.TestCase):
 
     def test_fksh_a52004(self):
         """The valve profile decodes the 0x08 supply-temperature variant."""
-        decoded = A5_20_04.decode_message(four_bs((128, 128, 0, 0x08)))
-        self.assertAlmostEqual(50.2, decoded.valve_position, places=0)
+        decoded = A5_20_04.decode_message(four_bs((50, 128, 0, 0x08)))
+        self.assertAlmostEqual(50.0, decoded.valve_position, places=0)
         self.assertAlmostEqual(50.1, decoded.temperature, places=0)
         self.assertFalse(decoded.battery_empty)
 

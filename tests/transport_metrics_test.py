@@ -42,6 +42,7 @@ class TransportMetricsTest(unittest.TestCase):
             snapshot.retries,
             snapshot.transactions,
         ))
+        self.assertEqual(0, snapshot.messages_dropped)
         self.assertEqual(1, snapshot.reconnects)
         self.assertEqual(1, snapshot.reconnect_failures)
         self.assertEqual(1.0, snapshot.sent_rate)
@@ -92,12 +93,14 @@ class TransportMetricsTest(unittest.TestCase):
         metrics = TransportMetrics()
         with self.assertRaises(ValueError):
             metrics.record_message("unknown")
+        metrics.record_message("dropped", 2)
         with self.assertRaises(ValueError):
             metrics.record_retry(-1)
         with self.assertRaises(TypeError):
             metrics.record_transaction(object())
         self.assertEqual(0, metrics.snapshot().messages_sent)
         self.assertEqual(0, metrics.snapshot().retries)
+        self.assertEqual(2, metrics.snapshot().messages_dropped)
 
     def test_concurrent_recording_is_safe(self):
         """Worker-like concurrent send and receive reporting has no lost updates."""

@@ -8,7 +8,7 @@ from pathlib import Path
 class TestPackageMetadata(unittest.TestCase):
     """Keep the build version, changelog and release documentation aligned."""
 
-    def test_setup_version_is_2_0_8(self):
+    def test_setup_version_is_2_0_9(self):
         """The packaging source of truth must identify the patch release."""
         setup_file = Path(__file__).parents[1] / "setup.py"
         tree = ast.parse(setup_file.read_text())
@@ -17,7 +17,7 @@ class TestPackageMetadata(unittest.TestCase):
                           and getattr(node.func, "attr", None) == "setup")
         version = next(keyword.value.value for keyword in setup_call.keywords
                        if keyword.arg == "version")
-        self.assertEqual("2.0.8", version)
+        self.assertEqual("2.0.9", version)
 
     def test_release_docs_name_the_same_version(self):
         """Release notes and the release guide must mention the same version."""

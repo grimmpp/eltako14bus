@@ -12,11 +12,17 @@ Incoming frame queues are non-blocking at the I/O boundary. A configured full
 queue uses the explicit `drop_newest` policy so the reader can continue
 framing and reconnecting; a zero queue size retains the historical unbounded
 behavior. Thread transports additionally accept separate `raw_queue_size`,
-`packet_queue_size` and `response_queue_size` limits. Common commands are
+`packet_queue_size`, `response_queue_size` and `transmit_queue_size` limits.
+Common commands are
 serialized per transport, preventing concurrent callers from consuming one
 another's response. ESP3 itself has no transaction identifier, so a timed-out
 command should be treated as a failed session and callers should reconnect
 before issuing a dependent command.
+
+When `transmit_queue_size` is non-zero, a full transmit queue raises
+`BufferError` immediately. This is the library's explicit backpressure
+boundary; callers may retry, shed work, or increase the limit. Dropped
+messages are available through `TransportMetricsSnapshot.messages_dropped`.
 
 `RadioTelegram` is the dependency-free, immutable representation of an ESP3
 `RADIO_ERP1` telegram. It preserves information that cannot fit into the

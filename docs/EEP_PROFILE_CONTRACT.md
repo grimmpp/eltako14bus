@@ -62,6 +62,41 @@ ESP2 serialization and therefore intentionally has no `serialize()` method.
 Decode-only D2 sensor profiles advertise `encodable=False` and their supported
 payload lengths without pretending that they can be transmitted.
 
+## A5-20-01 MD15 bidirectional heating actuator
+
+`A5-20-01` is available through `EEP.find("A5-20-01")` and is a native ESP2
+4BS profile. `decode_message()` exposes the MD15 status telegram, including
+valve position, internal temperature, battery state, window-open detection,
+temperature-sensor failure, obstruction and emergency/self-controlled mode.
+The explicit `encode_control_message()` API builds the controller-to-actuator
+telegram; it supports both temperature-setpoint and valve-position operation,
+room-temperature feedback, summer mode and the documented service flags.
+
+The MD15 teach-in request is `80 08 0A 87`; the public
+`build_teach_in_message(address, "A5-20-01")` helper creates it. The response
+is `80 08 0A F0` and is available through
+`build_teach_in_confirmation_message()` or
+`A5_20_01.encode_teach_in_response()`. The profile uses no Home Assistant
+specific types or behavior.
+
+The library catalog maps the Eltako variants `FKS-E`, `FKS-MD15` and `FKS-SV`
+to `A5-20-01` for both received status telegrams and outgoing controller
+telegrams. The FKS-E documentation uses the same DB3..DB0 layout: DB3 is
+either valve position or temperature setpoint, DB2 is the inverted room
+temperature, and DB1 selects the control function.
+
+`A5-20-04` is the distinct FKS-H profile. It reports valve position in DB3,
+actual temperature in DB1, and selects DB2 as feed temperature (`DB0=0x08`),
+setpoint temperature (`DB0=0x0A`) or error code (`DB0=0x09`). Its documented
+teach-in payload is `80 20 45 80` and is available through the public teach-in
+helpers.
+
+The dedicated convenience function `build_fks_h_teach_in_message(address)`
+is available for callers that do not want to resolve the EEP name manually.
+`A5-20-04` does not inherit from or reuse the `A5-20-01` profile class; the
+two profiles have separate metadata, field ranges, status markers and wire
+semantics.
+
 `D2-01-0E` additionally advertises `supports_measurement`,
 `supports_power_measurement`, `supports_energy_measurement`, `channel_count`
 and `supported_measurement_units` through `EEP.capabilities()`. The three
@@ -103,3 +138,13 @@ ranges and reserved bits, and provides `to_esp3_frame(address, destination)`.
 `build_gfvs_teach_in_message(address)` produces the exact `FF F8 0D 80`
 4BS teach-in telegram. The FJ62 manual describes the actuator's resulting
 confirmation as a G5 status telegram rather than a second A5 teach-in payload.
+
+## A5-10-06 and automated-meter helpers
+
+Integrations should prefer `A5_10_06.encode_priority_command(...)` for
+priority-only operations. It encodes `THERMOSTAT` as `00-00-00-0E` without
+using a synthetic 40 °C target; other priorities require an explicit target.
+
+Automated-meter profiles expose both raw `meter_reading` and
+decimal-divisor-aware `scaled_meter_reading`. Their DB0 encoder preserves the
+documented channel, learn, data-type and divisor bit fields.

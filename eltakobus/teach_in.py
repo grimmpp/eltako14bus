@@ -8,7 +8,8 @@ EnOcean teach-in parsing and contain no Home Assistant code.
 from __future__ import annotations
 
 from .device_catalog import DEVICE_CATALOG, normalize_hw_type
-from .eep import A5_3F_7F, A5_10_06, A5_10_12, A5_38_08, EEP, H5_3F_7F, H7_3F_7F
+from .eep import (A5_3F_7F, A5_10_06, A5_10_12, A5_20_01, A5_20_04, A5_38_08,
+                  EEP, H5_3F_7F, H7_3F_7F)
 from .message import Regular4BSMessage
 
 # Sender EEP -> DB3..DB0 payload of the Eltako teach-in telegram.
@@ -16,12 +17,15 @@ EEP_WITH_TEACH_IN_BUTTONS = {
     A5_10_06: bytes.fromhex("40 30 0D 85"),
     A5_10_12: bytes.fromhex("40 90 0D 80"),
     A5_38_08: bytes.fromhex("E0 40 0D 80"),
+    A5_20_01: A5_20_01.TEACH_IN,
+    A5_20_04: A5_20_04.TEACH_IN,
     H5_3F_7F: bytes.fromhex("FF F8 0D 80"),
     A5_3F_7F: A5_3F_7F.TEACH_IN,
     H7_3F_7F: bytes.fromhex("FF F8 0D 87"),
 }
 
 EEP_TEACH_IN_CONFIRMATIONS = {
+    A5_20_01: A5_20_01.TEACH_IN_RESPONSE,
     H7_3F_7F: bytes.fromhex("FF F8 0D 86"),
 }
 
@@ -75,6 +79,11 @@ def build_teach_in_message(address, eep) -> Regular4BSMessage:
 def build_gfvs_teach_in_message(address) -> Regular4BSMessage:
     """Build the dedicated FJ62/FJ62NP A5-3F-7F GFVS teach-in telegram."""
     return build_teach_in_message(address, A5_3F_7F)
+
+
+def build_fks_h_teach_in_message(address) -> Regular4BSMessage:
+    """Build the documented FKS-H A5-20-04 teach-in telegram."""
+    return build_teach_in_message(address, A5_20_04)
 
 
 def build_teach_in_confirmation_message(address, eep) -> Regular4BSMessage:

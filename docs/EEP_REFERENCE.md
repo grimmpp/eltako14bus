@@ -2,7 +2,7 @@
 
 This page lists every EEP profile currently registered by
 `eltakobus.eep.EEP`. The list is based on the runtime registry in
-`eep.py` and currently contains 73 profiles. Names use the standard
+`eep.py` and currently contains 79 profiles. Names use the standard
 `RORG-FUNC-TYPE` notation.
 
 The metadata is also available to applications:
@@ -86,7 +86,8 @@ single outgoing radio organization.
 | A5-14-08 | Door, lock and vibration sensor | 07 | `supply_voltage` 0…5 V; `door_contact`, `lock_contact`, `vibration`, `learn_button` 0…1; `error_code` |
 | A5-14-09 | Window contact | 07 | `supply_voltage` 0…5 V; `window_state` closed/tilted/open; `alarm` 0…1 |
 | A5-14-0A | Window contact | 07 | `supply_voltage` 0…5 V; `window_state` closed/tilted/open; `alarm` 0…1 |
-| A5-20-04 | Valve and temperature sensor | 07 | `valve_position` 0…100 %; `temperature`; `status` 0…255; `battery_empty` 0…1 |
+| A5-20-04 | FKS-H valve and temperature actuator | 07 | `valve_position` 0…100 %; `actual_temperature` 10…30 °C; DB0 0x08 feed temperature 20…80 °C, 0x0A setpoint 10…30 °C, 0x09 error code; `battery_empty` |
+| A5-20-01 | MD15 bidirectional heating actuator | 07 | Status: `valve_position` 0…100 %; `current_temperature` 0…40 °C; battery, cover, window, obstruction and service flags. Control: temperature/position setpoint, room temperature and DB1 service flags |
 | A5-30-01 | Digital input with battery status | 07 | battery/contact raw statuses 0…255; `low_battery`, `contact_closed`, `learn_button` 0…1 |
 | A5-30-03 | Four digital inputs and temperature | 07 | `temperature` 0…40 °C; `alarm_status`, `profile_marker` 0…255; `alarm` 0…1 |
 | A5-38-08 | Central command | 07 | `command` 1=switching, 2=dimming, 3=setpoint shift, 4=basic setpoint, 5=control variable, 6=fan stage, 7=blind/shutter; fields include lock, timing, dimming, HVAC, occupancy and blind-control values |
