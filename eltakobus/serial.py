@@ -35,6 +35,9 @@ from .util import AddressExpression, b2s
 
 class RS485SerialInterfaceV2(BusInterface, threading.Thread):
 
+    #: Seconds the reader thread waits when the bus is idle.
+    IDLE_POLL_INTERVAL = 0.01
+
     class ReceiverQueue():
         def __init__(self, receive: queue.Queue, mutex: threading.Lock):
             self._receive = receive
@@ -89,6 +92,9 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         # Create an event to stop the thread
         self._stop_flag = threading.Event()
         self._reconnect_requested = threading.Event()
+        # Set by _send(), stop() and request_reconnect() so an idle reader
+        # loop wakes up at once.
+        self._wakeup = threading.Event()
         # Input buffer
         self._frame_parser = ESP2FrameParser()
         self.__mutex = threading.Lock()
@@ -142,6 +148,7 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
 
     def stop(self):
         self._stop_flag.set()
+        self._wakeup.set()
 
 
     async def base_exchange(self, request:ESP2Message):
@@ -152,6 +159,7 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         if self.suppress_echo:
             self._suppress.append((time.time(), request.serialize()))
         self.transmit.put((time.time(), request))
+        self._wakeup.set()
 
     def _consume_echo(self, raw_message:bytes) -> bool:
         """Consume a matching echoed frame and report whether it matched."""
@@ -275,6 +283,7 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
         if self._stop_flag.is_set():
             return False
         self._reconnect_requested.set()
+        self._wakeup.set()
         return True
 
 
@@ -286,6 +295,7 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
             connection_state_change = None
             sent_count = 0
             received_count = 0
+            incoming = b""
             try:
                 if self._reconnect_requested.is_set():
                     self._reconnect_requested.clear()
@@ -351,7 +361,8 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
                     # The parser owns framing and resynchronisation. Echo
                     # suppression remains a transport policy and therefore
                     # operates on the validated raw frame before prettifying.
-                    for raw_message in self._frame_parser.feed(self.__serial.read_all()):
+                    incoming = self.__serial.read_all()
+                    for raw_message in self._frame_parser.feed(incoming):
                         if self._consume_echo(raw_message):
                             continue
                         parsed_msg = prettify(ESP2Message.parse(raw_message))
@@ -380,8 +391,14 @@ class RS485SerialInterfaceV2(BusInterface, threading.Thread):
                     except Exception:
                         self.log.exception("Serial receive callback failed")
 
-                # required to not utilize the whole CPU power
-                time.sleep(.00001)
+                # Idle (nothing received, nothing sent): wait for new bus data
+                # or a queued telegram instead of polling read_all() in a
+                # tight loop. _send(), stop() and request_reconnect() set
+                # _wakeup, so outgoing telegrams are not delayed; incoming
+                # data waits at most IDLE_POLL_INTERVAL in the OS buffer.
+                if not incoming and not sent_count:
+                    if self._wakeup.wait(self.IDLE_POLL_INTERVAL):
+                        self._wakeup.clear()
                 
 
             except (serial.SerialException, IOError) as e:
